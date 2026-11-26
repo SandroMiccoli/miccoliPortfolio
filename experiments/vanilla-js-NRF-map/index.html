@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vanilla JS — NRF Map</title>
+  <meta name="description" content="NRF floor plan with partner booths. Selecting a booth dims the rest and opens that partner's card.">
+  <link rel="stylesheet" href="css/map.css">
+</head>
+<body>
+  <div class="nrf" id="nrf">
+    <h1 class="nrf-sr">NRF partner map</h1>
+    <p class="nrf-loading" id="nrf-loading" role="status">Loading the floor plan…</p>
+    <div class="nrf-workspace">
+      <div class="nrf-map">
+        <div class="nrf-bar">
+          <div class="nrf-floors" role="tablist" aria-label="Floor">
+            <button type="button" class="nrf-floors__tab" role="tab" id="nrf-tab-1" aria-controls="nrf-floor-1" aria-selected="false" tabindex="-1">Floor 1</button>
+            <button type="button" class="nrf-floors__tab" role="tab" id="nrf-tab-3" aria-controls="nrf-floor-3" aria-selected="true">Floor 3</button>
+          </div>
+          <div class="nrf-searchbox" id="nrf-searchbox">
+            <label class="nrf-sr" for="nrf-search">Search name or booth</label>
+            <input id="nrf-search" class="nrf-search" type="search" role="combobox" placeholder="Search name or booth" aria-expanded="false" aria-controls="nrf-results" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+            <div class="nrf-suggest" id="nrf-suggest" hidden>
+              <p class="nrf-count" id="nrf-count" aria-live="polite"></p>
+              <div class="nrf-results" id="nrf-results"></div>
+            </div>
+          </div>
+        </div>
+        <div class="nrf-canvas">
+        <div class="nrf-stage" id="nrf-stage" aria-busy="true">
+          <div class="nrf-viewport" id="nrf-viewport">
+            <div class="nrf-world" id="nrf-world">
+              <div class="nrf-floor is-inactive" id="nrf-floor-1" data-floor="1" role="tabpanel" aria-labelledby="nrf-tab-1"></div>
+              <div class="nrf-floor" id="nrf-floor-3" data-floor="3" role="tabpanel" aria-labelledby="nrf-tab-3"></div>
+            </div>
+          </div>
+          <div class="nrf-popup" id="nrf-popup" role="dialog" aria-modal="false" aria-hidden="true" aria-labelledby="nrf-popup-name" aria-describedby="nrf-popup-text">
+            <div class="nrf-popup__tail" aria-hidden="true"></div>
+            <div class="nrf-popup__card">
+              <button type="button" class="nrf-popup__close" id="nrf-popup-close" aria-label="Close">
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path d="M3.2 3.2 L12.8 12.8 M12.8 3.2 L3.2 12.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+              </button>
+              <div class="nrf-popup__logo" aria-hidden="true">
+                <img id="nrf-popup-logo" alt="" hidden>
+                <span id="nrf-popup-mark"></span>
+              </div>
+              <div class="nrf-popup__head">
+                <h2 class="nrf-popup__name" id="nrf-popup-name"></h2>
+                <p class="nrf-popup__meta" id="nrf-popup-meta"></p>
+              </div>
+              <p class="nrf-popup__text" id="nrf-popup-text"></p>
+              <a class="nrf-popup__link" id="nrf-popup-link" hidden>Read the announcement <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
+        </div>
+        <div class="nrf-zoom" role="group" aria-label="Zoom">
+          <button type="button" id="nrf-zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="nrf-zoom-out" aria-label="Zoom out" disabled>−</button>
+          <button type="button" id="nrf-zoom-fit" aria-label="Fit map" disabled>Fit</button>
+        </div>
+        </div>
+      </div>
+    </div>
+    <p class="nrf-sr" id="nrf-status" aria-live="polite"></p>
+  </div>
+  <noscript><p class="nrf-loading">This map needs JavaScript.</p></noscript>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

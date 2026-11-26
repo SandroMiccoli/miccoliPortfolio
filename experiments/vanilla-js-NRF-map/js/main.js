@@ -1,0 +1,945 @@
+import { partners } from "./partners.js";
+
+const gsap = window.gsap;
+const SVG_NS = "http://www.w3.org/2000/svg";
+const BLUE = "#1234FF";
+const DIM = "#D9D9D9";
+const PAD = 3;
+
+const root = document.querySelector("#nrf");
+const stage = document.querySelector("#nrf-stage");
+const loading = document.querySelector("#nrf-loading");
+const popup = document.querySelector("#nrf-popup");
+const status = document.querySelector("#nrf-status");
+const tabs = {
+  1: document.querySelector("#nrf-tab-1"),
+  3: document.querySelector("#nrf-tab-3"),
+};
+const hosts = {
+  1: document.querySelector("#nrf-floor-1"),
+  3: document.querySelector("#nrf-floor-3"),
+};
+
+const floors = {};
+let current = 3;
+let selected = null;
+let motion = null;
+let popupTween = null;
+let animating = false;
+let query = "";
+const view = { x: 0, y: 0, scale: 1 };
+const MIN_SCALE = 1;
+const MAX_SCALE = 4;
+const world = document.querySelector("#nrf-world");
+const viewport = document.querySelector("#nrf-viewport");
+const search = document.querySelector("#nrf-search");
+const searchbox = document.querySelector("#nrf-searchbox");
+const suggest = document.querySelector("#nrf-suggest");
+const results = document.querySelector("#nrf-results");
+let listOpen = false;
+const count = document.querySelector("#nrf-count");
+const zoomIn = document.querySelector("#nrf-zoom-in");
+const zoomOut = document.querySelector("#nrf-zoom-out");
+const zoomFit = document.querySelector("#nrf-zoom-fit");
+
+if (!gsap) throw new Error("GSAP failed to load");
+
+gsap.defaults({ overwrite: "auto" });
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function assetUrl(file) {
+  return new URL(`../assets/${file}`, import.meta.url).href;
+}
+
+function namespaceSvg(svg, prefix) {
+  svg.querySelectorAll("[id]").forEach((el) => {
+    el.id = prefix + el.id;
+  });
+  svg.querySelectorAll("*").forEach((el) => {
+    for (const attr of [...el.attributes]) {
+      let next = attr.value;
+      if (next.includes("url(#")) {
+        next = next.replace(/url\(#([^)]+)\)/g, (_, id) => `url(#${id.startsWith(prefix) ? id : prefix + id})`);
+      }
+      const isHref = attr.name === "href" || attr.name.endsWith(":href");
+      if (isHref && next.startsWith("#")) {
+        const id = next.slice(1);
+        next = `#${id.startsWith(prefix) ? id : prefix + id}`;
+      }
+      if (next !== attr.value) el.setAttribute(attr.name, next);
+    }
+  });
+}
+
+function markFor(name) {
+  const words = name.trim().split(/\s+/);
+  if (words.length === 1 && name.length <= 4) return name.toUpperCase();
+  return words
+    .slice(0, 2)
+    .map((word) => word[0] || "")
+    .join("")
+    .toUpperCase();
+}
+
+function prepareBooth(group, prefix) {
+  const booth = group.id.slice(prefix.length).replace(/^partner_/, "");
+  const partner = partners[booth];
+  if (!partner) return null;
+
+  const fill = group.querySelector("rect");
+  if (!fill) return null;
+  fill.classList.add("booth-fill");
+
+  const ring = document.createElementNS(SVG_NS, "rect");
+  const x = parseFloat(fill.getAttribute("x"));
+  const y = parseFloat(fill.getAttribute("y"));
+  const width = parseFloat(fill.getAttribute("width"));
+  const height = parseFloat(fill.getAttribute("height"));
+  ring.setAttribute("x", x - PAD);
+  ring.setAttribute("y", y - PAD);
+  ring.setAttribute("width", width + PAD * 2);
+  ring.setAttribute("height", height + PAD * 2);
+  ring.setAttribute("rx", "4");
+  ring.setAttribute("class", "booth-ring");
+  ring.setAttribute("pointer-events", "none");
+  group.appendChild(ring);
+
+  group.classList.add("booth");
+  group.dataset.booth = booth;
+  group.setAttribute("role", "button");
+  group.setAttribute("tabindex", "0");
+  group.setAttribute("aria-pressed", "false");
+  group.setAttribute("aria-label", `${partner.name}, booth ${partner.booth}`);
+  return group;
+}
+
+function mountSvg(svgText, floorId) {
+  const doc = new DOMParser().parseFromString(svgText, "image/svg+xml");
+  if (doc.querySelector("parsererror")) {
+    throw new Error(`Floor ${floorId} SVG could not be read`);
+  }
+  const prefix = `f${floorId}-`;
+  const svg = document.importNode(doc.documentElement, true);
+  namespaceSvg(svg, prefix);
+  svg.classList.add("nrf-svg");
+  hosts[floorId].appendChild(svg);
+
+  const booths = [...svg.querySelectorAll(`[id^="${prefix}partner_"]`)]
+    .map((group) => prepareBooth(group, prefix))
+    .filter(Boolean);
+
+  floors[floorId] = {
+    id: floorId,
+    el: hosts[floorId],
+    booths,
+    fills: booths.map((booth) => booth.querySelector(".booth-fill")),
+  };
+}
+
+async function loadFloor(floorId, file) {
+  const response = await fetch(assetUrl(file));
+  if (!response.ok) throw new Error(`Floor ${floorId} failed to load`);
+  mountSvg(await response.text(), floorId);
+}
+
+function staggerOrder(booths) {
+  try {
+    return [...booths].sort((a, b) => distance(a) - distance(b));
+  } catch {
+    return booths;
+  }
+}
+
+function distance(booth) {
+  const point = centerOf(booth);
+  const x = point.x - 670;
+  const y = point.y - 236;
+  return x * x + y * y;
+}
+
+function centerOf(booth) {
+  const box = booth.getBBox();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+function byDistanceFrom(origin, booths) {
+  let point;
+  try {
+    point = centerOf(origin);
+  } catch {
+    return [...booths];
+  }
+  return [...booths].sort((a, b) => {
+    try {
+      const ca = centerOf(a);
+      const cb = centerOf(b);
+      const da = (ca.x - point.x) ** 2 + (ca.y - point.y) ** 2;
+      const db = (cb.x - point.x) ** 2 + (cb.y - point.y) ** 2;
+      return da - db;
+    } catch {
+      return 0;
+    }
+  });
+}
+
+function fillsOf(booths) {
+  return booths.map((booth) => booth.querySelector(".booth-fill"));
+}
+
+function setTab(floorId) {
+  for (const id of [1, 3]) {
+    const tab = tabs[id];
+    const selectedTab = id === floorId;
+    tab.setAttribute("aria-selected", selectedTab ? "true" : "false");
+    tab.tabIndex = selectedTab ? 0 : -1;
+  }
+}
+
+function normalizedQuery() {
+  return query.trim().toLowerCase();
+}
+
+function matchesQuery(partner, q = normalizedQuery()) {
+  if (!q) return true;
+  return `${partner.name} ${partner.booth}`.toLowerCase().includes(q);
+}
+
+function desiredFill(booth) {
+  const q = normalizedQuery();
+  const partner = partners[booth.dataset.booth];
+  const match = !q || matchesQuery(partner, q);
+  if (booth === selected) return BLUE;
+  if (!match) return DIM;
+  if (!q && selected) return DIM;
+  return BLUE;
+}
+
+function resetFloor(floor) {
+  gsap.killTweensOf(floor.fills);
+  floor.fills.forEach((fill) => {
+    gsap.set(fill, { fill: desiredFill(fill.closest(".booth")) });
+  });
+  floor.booths.forEach((booth) => {
+    booth.classList.remove("is-selected");
+    booth.setAttribute("aria-pressed", "false");
+  });
+}
+
+function fillPopup(partner) {
+  const name = document.querySelector("#nrf-popup-name");
+  const meta = document.querySelector("#nrf-popup-meta");
+  const text = document.querySelector("#nrf-popup-text");
+  const mark = document.querySelector("#nrf-popup-mark");
+  const logo = document.querySelector("#nrf-popup-logo");
+  const link = document.querySelector("#nrf-popup-link");
+
+  name.textContent = partner.name;
+  meta.textContent = partner.category
+    ? `Booth ${partner.booth} · ${partner.category}`
+    : `Booth ${partner.booth}`;
+  text.textContent = partner.description;
+  mark.textContent = markFor(partner.name);
+
+  if (partner.logo) {
+    logo.hidden = false;
+    mark.hidden = true;
+    logo.src = partner.logo;
+  } else {
+    logo.hidden = true;
+    logo.removeAttribute("src");
+    mark.hidden = false;
+  }
+
+  if (partner.href) {
+    link.hidden = false;
+    link.href = partner.href;
+  } else {
+    link.hidden = true;
+    link.removeAttribute("href");
+  }
+}
+
+function measurePopup(booth) {
+  popup.classList.remove("is-docked");
+  popup.dataset.side = "right";
+
+  const stageBox = stage.getBoundingClientRect();
+  const boothBox = booth.getBoundingClientRect();
+  const width = popup.offsetWidth;
+  const height = popup.offsetHeight;
+  const gap = 16;
+  const margin = 8;
+  const dock = stageBox.width < 780 || height + margin * 2 > stageBox.height;
+
+  if (dock) {
+    popup.classList.add("is-docked");
+    popup.dataset.side = "bottom";
+    return { x: 0, y: 0, side: "bottom" };
+  }
+
+  const boothCy = boothBox.top + boothBox.height / 2 - stageBox.top;
+  const boothRight = boothBox.right - stageBox.left;
+  const boothLeft = boothBox.left - stageBox.left;
+  let side = "right";
+  let x = boothRight + gap;
+  if (x + width > stageBox.width - margin) {
+    side = "left";
+    x = boothLeft - gap - width;
+  }
+  if (x < margin) {
+    side = "bottom";
+    x = Math.min(Math.max(margin, (stageBox.width - width) / 2), stageBox.width - width - margin);
+  }
+
+  let y = boothCy - height / 2;
+  y = Math.min(Math.max(margin, y), Math.max(margin, stageBox.height - height - margin));
+  popup.dataset.side = side;
+
+  if (side !== "bottom") {
+    const tail = Math.min(Math.max(28, boothCy - y), Math.max(28, height - 28));
+    popup.style.setProperty("--tail-y", `${tail}px`);
+  }
+  return { x, y, side };
+}
+
+function popupOrigin(side) {
+  const tail = popup.style.getPropertyValue("--tail-y") || "50%";
+  if (side === "left") return `right ${tail}`;
+  if (side === "bottom") return "center bottom";
+  return `left ${tail}`;
+}
+
+function stopPopupTween() {
+  if (popupTween) popupTween.kill();
+  popupTween = null;
+}
+
+function growPopup(booth) {
+  const partner = partners[booth.dataset.booth];
+  fillPopup(partner);
+  popup.setAttribute("aria-hidden", "false");
+  popup.classList.add("is-open");
+  const placed = measurePopup(booth);
+  const origin = popupOrigin(placed.side);
+  const reduce = prefersReducedMotion();
+  popupTween = gsap.fromTo(
+    popup,
+    { autoAlpha: 1, x: placed.x, y: placed.y, scale: reduce ? 1 : 0.12, transformOrigin: origin },
+    { autoAlpha: 1, x: placed.x, y: placed.y, scale: 1, duration: reduce ? 0 : 0.26, ease: "back.out(1.6)", overwrite: true }
+  );
+}
+
+function shrinkPopup(onComplete) {
+  const reduce = prefersReducedMotion();
+  if (reduce || Number(gsap.getProperty(popup, "opacity")) < 0.05) {
+    gsap.set(popup, { autoAlpha: 0, scale: 1 });
+    if (onComplete) onComplete();
+    return;
+  }
+  popupTween = gsap.to(popup, {
+    scale: 0.12,
+    autoAlpha: 0,
+    duration: 0.16,
+    ease: "power2.in",
+    overwrite: true,
+    onComplete,
+  });
+}
+
+function placePopup(booth, { animate = true } = {}) {
+  stopPopupTween();
+  if (!animate) {
+    const partner = partners[booth.dataset.booth];
+    fillPopup(partner);
+    popup.setAttribute("aria-hidden", "false");
+    popup.classList.add("is-open");
+    const placed = measurePopup(booth);
+    gsap.set(popup, {
+      autoAlpha: 1,
+      x: placed.x,
+      y: placed.y,
+      scale: 1,
+      transformOrigin: popupOrigin(placed.side),
+    });
+    return;
+  }
+  const visible = popup.classList.contains("is-open") && Number(gsap.getProperty(popup, "opacity")) > 0.05;
+  if (!visible) {
+    growPopup(booth);
+    return;
+  }
+  shrinkPopup(() => growPopup(booth));
+}
+
+function paintBooths(origin) {
+  const reduce = prefersReducedMotion();
+  const loaded = [floors[1], floors[3]].filter(Boolean);
+  const fills = loaded.flatMap((floor) => floor.fills);
+  gsap.killTweensOf(fills);
+  loaded
+    .filter((floor) => floor.id !== current)
+    .forEach((floor) => {
+      floor.fills.forEach((fill) => {
+        gsap.set(fill, { fill: desiredFill(fill.closest(".booth")) });
+      });
+    });
+  const visible = floors[current];
+  if (!visible) return;
+  const ordered = origin ? byDistanceFrom(origin, visible.booths) : staggerOrder(visible.booths);
+  gsap.to(fillsOf(ordered), {
+    fill: (index, target) => desiredFill(target.closest(".booth")),
+    duration: reduce ? 0 : 0.14,
+    stagger: { amount: reduce ? 0 : 0.28, from: "start" },
+    ease: "power2.out",
+  });
+}
+
+function markQueryState() {
+  const q = normalizedQuery();
+  [floors[1], floors[3]].filter(Boolean).forEach((floor) => {
+    floor.booths.forEach((booth) => {
+      const match = !q || matchesQuery(partners[booth.dataset.booth], q);
+      const filteredOut = Boolean(q) && !match && booth !== selected;
+      booth.classList.toggle("is-filtered-out", filteredOut);
+      booth.tabIndex = filteredOut ? -1 : 0;
+      if (filteredOut) booth.setAttribute("aria-hidden", "true");
+      else booth.removeAttribute("aria-hidden");
+      if (filteredOut && document.activeElement === booth) search.focus();
+    });
+  });
+}
+
+function selectBooth(booth) {
+  if (animating || !booth || booth === selected) return;
+  const floor = floors[current];
+  if (!floor.booths.includes(booth)) return;
+  const partner = partners[booth.dataset.booth];
+  if (!partner) return;
+
+  selected = booth;
+  floor.booths.forEach((item) => {
+    const on = item === booth;
+    item.classList.toggle("is-selected", on);
+    item.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+
+  paintBooths(booth);
+  placePopup(booth);
+  syncList();
+  status.textContent = `${partner.name}, booth ${partner.booth}`;
+}
+
+function clearSelection({ restoreFocus = false, animate = true } = {}) {
+  if (!selected) return;
+  const booth = selected;
+  const floor = floors[current];
+  selected = null;
+  floor.booths.forEach((item) => {
+    item.classList.remove("is-selected");
+    item.setAttribute("aria-pressed", "false");
+  });
+
+  if (animate) paintBooths(booth);
+  else {
+    [floors[1], floors[3]].filter(Boolean).forEach((item) => {
+      item.fills.forEach((fill) => gsap.set(fill, { fill: desiredFill(fill.closest(".booth")) }));
+    });
+  }
+  popup.classList.remove("is-open");
+  popup.setAttribute("aria-hidden", "true");
+  stopPopupTween();
+  shrinkPopup();
+  syncList();
+  status.textContent = "Selection cleared";
+  if (restoreFocus) booth.focus({ preventScroll: true });
+}
+
+function showFloor(floorId) {
+  floorId = Number(floorId);
+  if (!floors[floorId] || animating) return Promise.resolve();
+  if (floorId === current) return Promise.resolve();
+  clearSelection({ animate: false });
+  resetView();
+  const outgoing = floors[current];
+  const incoming = floors[floorId];
+  current = floorId;
+  setTab(floorId);
+
+  if (motion) motion.kill();
+  const reduce = prefersReducedMotion();
+  const dir = floorId > outgoing.id ? 1 : -1;
+
+  gsap.set(outgoing.el, { autoAlpha: 1, y: 0 });
+  gsap.set(outgoing.booths, { autoAlpha: 1, y: 0, clearProps: "transform,opacity,visibility" });
+  gsap.set(incoming.el, { autoAlpha: 0, y: 0 });
+  resetFloor(outgoing);
+  resetFloor(incoming);
+  incoming.el.classList.remove("is-inactive");
+  incoming.el.style.zIndex = "2";
+  outgoing.el.style.zIndex = "1";
+
+  return new Promise((resolve) => {
+    function finishFloorChange() {
+      gsap.set(outgoing.el, { autoAlpha: 0 });
+      outgoing.el.classList.add("is-inactive");
+      gsap.set(outgoing.el, { y: 0 });
+      gsap.set(incoming.el, { autoAlpha: 1, y: 0 });
+      gsap.set(incoming.booths, { autoAlpha: 1, clearProps: "transform,opacity,visibility" });
+      animating = false;
+      setTabsDisabled(false);
+      resolve();
+    }
+
+    if (reduce) {
+      gsap.set(outgoing.el, { autoAlpha: 0, y: 0 });
+      gsap.set(incoming.el, { autoAlpha: 1, y: 0 });
+      gsap.set(incoming.booths, { autoAlpha: 1, y: 0 });
+      outgoing.el.classList.add("is-inactive");
+      resolve();
+      return;
+    }
+
+    animating = true;
+    setTabsDisabled(true);
+    gsap.set(incoming.booths, { autoAlpha: 0, y: 12 });
+
+    motion = gsap.timeline({
+      defaults: { ease: "power2.out" },
+      onComplete: finishFloorChange,
+    });
+    motion.addLabel("leave", 0);
+    motion.to(outgoing.el, { autoAlpha: 0, y: -16 * dir, duration: 0.42, ease: "power2.inOut" }, "leave");
+    motion.addLabel("enter", 0.12);
+    motion.fromTo(incoming.el, { autoAlpha: 0, y: 18 * dir }, { autoAlpha: 1, y: 0, duration: 0.5 }, "enter");
+    motion.to(
+      staggerOrder(incoming.booths),
+      {
+      autoAlpha: 1,
+      y: 0,
+      duration: 0.5,
+      stagger: { amount: 0.42, from: "start" },
+      ease: "power3.out",
+      clearProps: "transform,opacity,visibility",
+      },
+      "enter+=0.08"
+    );
+  });
+}
+
+function setTabsDisabled(disabled) {
+  tabs[1].disabled = disabled;
+  tabs[3].disabled = disabled;
+}
+
+function playIntro() {
+  const floor = floors[3];
+  const reduce = prefersReducedMotion();
+  root.classList.add("is-ready");
+  stage.setAttribute("aria-busy", "false");
+  if (loading) loading.hidden = true;
+
+  gsap.set(floors[1].el, { autoAlpha: 0 });
+  floors[1].el.classList.remove("is-inactive");
+  floors[1].el.classList.add("is-inactive");
+  gsap.set(floor.el, { autoAlpha: 1, y: 0 });
+
+  if (reduce) {
+    gsap.set(floor.booths, { autoAlpha: 1, y: 0 });
+    return;
+  }
+
+  motion = gsap.from(staggerOrder(floor.booths), {
+    autoAlpha: 0,
+    y: 14,
+    duration: 0.55,
+    stagger: { amount: 0.6, from: "start" },
+    ease: "power3.out",
+    clearProps: "transform,opacity,visibility",
+  });
+}
+
+let suppressClick = false;
+
+function boothAt(event) {
+  const fromTarget = event.target.closest?.(".booth");
+  if (fromTarget) return fromTarget;
+  const under = document.elementFromPoint(event.clientX, event.clientY);
+  return under?.closest?.(".booth") || null;
+}
+
+function onMapClick(event) {
+  if (suppressClick) {
+    suppressClick = false;
+    return;
+  }
+  if (animating) return;
+  if (event.target.closest(".nrf-popup, .nrf-floors, .nrf-zoom, .nrf-searchbox")) return;
+  const booth = boothAt(event);
+  if (booth) {
+    setListOpen(false);
+    selectBooth(booth);
+    return;
+  }
+  clearSelection();
+}
+
+function onKeydown(event) {
+  if (event.target.closest("#nrf-search")) {
+    if (event.key === "Escape" && search.value) {
+      query = "";
+      search.value = "";
+      applyQuery();
+      event.stopPropagation();
+      return;
+    }
+    if (event.key === "Escape" && listOpen) {
+      setListOpen(false);
+      event.stopPropagation();
+    }
+    return;
+  }
+  if (event.key === "Escape") {
+    clearSelection({ restoreFocus: true });
+    return;
+  }
+  if (event.key === "+" || event.key === "=") {
+    event.preventDefault();
+    zoomBy(1.25);
+    return;
+  }
+  if (event.key === "-" || event.key === "_") {
+    event.preventDefault();
+    zoomBy(1 / 1.25);
+    return;
+  }
+  if (event.key === "0") {
+    event.preventDefault();
+    resetView(true);
+    return;
+  }
+  const booth = event.target.closest(".booth");
+  if (!booth || booth.classList.contains("is-filtered-out")) return;
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    selectBooth(booth);
+  }
+}
+
+function onTabKeydown(event) {
+  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+  event.preventDefault();
+  const next = event.key === "ArrowRight" ? (current === 1 ? 3 : 1) : current === 3 ? 1 : 3;
+  showFloor(next);
+  tabs[next].focus();
+}
+
+function clampView() {
+  const width = stage.clientWidth;
+  const height = stage.clientHeight;
+  view.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale));
+  view.x = Math.min(0, Math.max(width * (1 - view.scale), view.x));
+  view.y = Math.min(0, Math.max(height * (1 - view.scale), view.y));
+}
+
+function syncZoomButtons() {
+  zoomIn.disabled = view.scale >= MAX_SCALE - 0.001;
+  zoomOut.disabled = view.scale <= MIN_SCALE + 0.001;
+  zoomFit.disabled = view.scale === 1 && view.x === 0 && view.y === 0;
+  stage.classList.toggle("is-zoomed", view.scale > 1);
+}
+
+function applyView({ animate = false } = {}) {
+  clampView();
+  const vars = {
+    x: view.x,
+    y: view.y,
+    width: stage.clientWidth * view.scale,
+    height: stage.clientHeight * view.scale,
+    force3D: false,
+    overwrite: "auto",
+    onUpdate() {
+      if (selected) placePopup(selected, { animate: false });
+    },
+  };
+  if (animate && !prefersReducedMotion()) {
+    gsap.to(world, { ...vars, duration: 0.35, ease: "power2.out" });
+  } else {
+    gsap.killTweensOf(world);
+    gsap.set(world, vars);
+    if (selected) placePopup(selected, { animate: false });
+  }
+  syncZoomButtons();
+}
+
+function resetView(animate = false) {
+  view.x = 0;
+  view.y = 0;
+  view.scale = 1;
+  applyView({ animate });
+}
+
+function zoomAt(clientX, clientY, nextScale, animate = false) {
+  const rect = stage.getBoundingClientRect();
+  const px = clientX - rect.left;
+  const py = clientY - rect.top;
+  const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, nextScale));
+  const wx = (px - view.x) / view.scale;
+  const wy = (py - view.y) / view.scale;
+  view.scale = scale;
+  view.x = px - wx * scale;
+  view.y = py - wy * scale;
+  applyView({ animate });
+}
+
+function zoomBy(factor) {
+  const rect = stage.getBoundingClientRect();
+  zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, view.scale * factor, true);
+}
+
+function revealBooth(booth) {
+  const stageBox = stage.getBoundingClientRect();
+  const boothBox = booth.getBoundingClientRect();
+  const pad = 24;
+  const inside =
+    boothBox.left >= stageBox.left + pad &&
+    boothBox.right <= stageBox.right - pad &&
+    boothBox.top >= stageBox.top + pad &&
+    boothBox.bottom <= stageBox.bottom - pad;
+  if (inside) return;
+  view.x += stageBox.left + stageBox.width / 2 - (boothBox.left + boothBox.width / 2);
+  view.y += stageBox.top + stageBox.height / 2 - (boothBox.top + boothBox.height / 2);
+  applyView({ animate: !prefersReducedMotion() });
+}
+
+function partnerList() {
+  return Object.values(partners).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
+function renderList() {
+  const q = normalizedQuery();
+  const items = partnerList().filter((partner) => matchesQuery(partner, q));
+  results.replaceChildren();
+  count.textContent = items.length === 1 ? "1 partner" : `${items.length} partners`;
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "nrf-empty";
+    empty.textContent = "No partners found.";
+    results.append(empty);
+    return;
+  }
+  for (const floorId of [1, 3]) {
+    const group = items.filter((partner) => partner.floor === floorId);
+    if (!group.length) continue;
+    const heading = document.createElement("h2");
+    heading.className = "nrf-results__floor";
+    heading.textContent = `Floor ${floorId}`;
+    const list = document.createElement("ul");
+    group.forEach((partner) => {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "nrf-result";
+      button.dataset.booth = partner.booth;
+      button.dataset.floor = String(partner.floor);
+      const name = document.createElement("span");
+      name.className = "nrf-result__name";
+      name.textContent = partner.name;
+      const booth = document.createElement("span");
+      booth.className = "nrf-result__booth";
+      booth.textContent = partner.booth;
+      button.append(name, booth);
+      item.append(button);
+      list.append(item);
+    });
+    results.append(heading, list);
+  }
+  syncList();
+}
+
+function setListOpen(open) {
+  listOpen = open;
+  suggest.hidden = !open;
+  search.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) syncList();
+}
+
+function syncList() {
+  if (!listOpen) return;
+  results.querySelectorAll(".nrf-result").forEach((button) => {
+    const on = Boolean(selected && button.dataset.booth === selected.dataset.booth);
+    if (on) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+    if (on) button.scrollIntoView({ block: "nearest" });
+  });
+}
+
+function applyQuery() {
+  const q = normalizedQuery();
+  markQueryState();
+  if (selected && q && !matchesQuery(partners[selected.dataset.booth], q)) {
+    clearSelection({ animate: false });
+  }
+  paintBooths(selected);
+  renderList();
+}
+
+async function onResultClick(event) {
+  const button = event.target.closest(".nrf-result");
+  if (!button || animating) return;
+  setListOpen(false);
+  const floorId = Number(button.dataset.floor);
+  const boothId = button.dataset.booth;
+  await showFloor(floorId);
+  const booth = floors[floorId].booths.find((item) => item.dataset.booth === boothId);
+  if (!booth) return;
+  selectBooth(booth);
+  revealBooth(booth);
+}
+
+function onWheel(event) {
+  event.preventDefault();
+  const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
+  zoomAt(event.clientX, event.clientY, view.scale * factor);
+}
+
+const pointers = new Map();
+let pan = null;
+let pinch = null;
+
+function pointerMidpoint() {
+  const [a, b] = [...pointers.values()];
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+function pointerSpan() {
+  const [a, b] = [...pointers.values()];
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function capturePointer(event) {
+  try {
+    viewport.setPointerCapture(event.pointerId);
+  } catch (error) {
+    /* Capture needs a live pointer. The drag still follows events that reach the map. */
+  }
+}
+
+function onPointerDown(event) {
+  if (event.button !== 0) return;
+  if (event.target.closest(".nrf-popup, .nrf-zoom")) return;
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (pointers.size === 2) {
+    pan = null;
+    capturePointer(event);
+    const mid = pointerMidpoint();
+    pinch = { dist: pointerSpan(), scale: view.scale, x: mid.x, y: mid.y };
+    return;
+  }
+  if (view.scale <= 1) return;
+  pan = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: view.x, oy: view.y, moved: false };
+}
+
+function onPointerMove(event) {
+  if (!pointers.has(event.pointerId)) return;
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (pointers.size === 2 && pinch) {
+    const mid = pointerMidpoint();
+    const next = pinch.scale * (pointerSpan() / pinch.dist);
+    zoomAt(mid.x, mid.y, next);
+    suppressClick = true;
+    return;
+  }
+  if (!pan || pan.id !== event.pointerId) return;
+  const dx = event.clientX - pan.x;
+  const dy = event.clientY - pan.y;
+  if (!pan.moved && Math.hypot(dx, dy) < 6) return;
+  if (!pan.moved) capturePointer(event);
+  pan.moved = true;
+  stage.classList.add("is-panning");
+  view.x = pan.ox + dx;
+  view.y = pan.oy + dy;
+  applyView();
+}
+
+function onPointerUp(event) {
+  if (pan && pan.id === event.pointerId) suppressClick = pan.moved;
+  if (pointers.size === 2) suppressClick = true;
+  pointers.delete(event.pointerId);
+  if (pointers.size < 2) pinch = null;
+  if (!pointers.has(pan?.id)) pan = null;
+  if (!pan) stage.classList.remove("is-panning");
+}
+
+function onSearchEdit() {
+  query = search.value;
+  applyQuery();
+  if (document.activeElement === search) setListOpen(true);
+}
+
+function bind() {
+  root.addEventListener("click", onMapClick);
+  root.addEventListener("keydown", onKeydown);
+  document.querySelector(".nrf-floors").addEventListener("keydown", onTabKeydown);
+  tabs[1].addEventListener("click", () => showFloor(1));
+  tabs[3].addEventListener("click", () => showFloor(3));
+  document.querySelector("#nrf-popup-close").addEventListener("click", () => {
+    clearSelection({ restoreFocus: true });
+  });
+  document.querySelector("#nrf-popup-logo").addEventListener("error", () => {
+    document.querySelector("#nrf-popup-logo").hidden = true;
+    document.querySelector("#nrf-popup-mark").hidden = false;
+  });
+  search.addEventListener("focus", () => setListOpen(true));
+  search.addEventListener("click", () => setListOpen(true));
+  search.addEventListener("input", onSearchEdit);
+  search.addEventListener("search", onSearchEdit);
+  document.addEventListener("pointerdown", (event) => {
+    if (!listOpen || event.target.closest("#nrf-search, .nrf-result")) return;
+    const point = { x: event.clientX, y: event.clientY };
+    setListOpen(false);
+    const under = document.elementFromPoint(point.x, point.y);
+    const booth = under && under.closest(".booth");
+    if (booth && !animating) selectBooth(booth);
+  });
+  results.addEventListener("mousedown", (event) => {
+    if (event.target.closest(".nrf-result")) event.preventDefault();
+  });
+  results.addEventListener("click", onResultClick);
+  zoomIn.addEventListener("click", () => zoomBy(1.25));
+  zoomOut.addEventListener("click", () => zoomBy(1 / 1.25));
+  zoomFit.addEventListener("click", () => resetView(true));
+  viewport.addEventListener("wheel", onWheel, { passive: false });
+  viewport.addEventListener("pointerdown", onPointerDown);
+  viewport.addEventListener("pointermove", onPointerMove);
+  viewport.addEventListener("pointerup", onPointerUp);
+  viewport.addEventListener("pointercancel", onPointerUp);
+  window.addEventListener("resize", () => {
+    clampView();
+    applyView();
+  });
+}
+
+async function init() {
+  bind();
+  try {
+    await Promise.all([
+      loadFloor(1, "floor-1.svg"),
+      loadFloor(3, "floor-3.svg"),
+    ]);
+    renderList();
+    applyView();
+    playIntro();
+  } catch (error) {
+    if (loading) {
+      loading.hidden = false;
+      loading.textContent = "The floor plan didn’t load.";
+    }
+    stage.setAttribute("aria-busy", "false");
+    console.error(error);
+  }
+}
+
+init();
