@@ -7,7 +7,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { hueFromMidi } from './gestures.js';
 
 const NIGHT = 0x07060d;
-const GARDEN_R = 5.7;
+const GARDEN_R = 12;
+const FLOWER_SCALE = 1.75;
 
 const GradeShader = {
 	uniforms: {
@@ -44,7 +45,7 @@ const GradeShader = {
 
 function pixelRatio() {
 	const dpr = window.devicePixelRatio || 1;
-	const narrow = Math.min(window.innerWidth, window.innerHeight) < 760;
+	const narrow = Math.min(window.innerWidth, window.innerHeight) < 820;
 	return Math.min(dpr, narrow ? 1.15 : 1.5);
 }
 
@@ -76,6 +77,10 @@ function groundTexture() {
 	grd.addColorStop(1, '#07060d');
 	g.fillStyle = grd;
 	g.fillRect(0, 0, 512, 512);
+	g.fillStyle = 'rgba(214, 224, 255, 0.07)';
+	g.beginPath();
+	g.ellipse(256, 268, 120, 42, 0, 0, Math.PI * 2);
+	g.fill();
 	for (let i = 0; i < 90; i++) {
 		g.fillStyle = `rgba(190, 198, 230, ${Math.random() * 0.07})`;
 		g.fillRect(Math.random() * 512, Math.random() * 512, 1.4, 1.4);
@@ -86,8 +91,7 @@ function groundTexture() {
 }
 
 function colorFromMidi(midi) {
-	const oct = Math.max(0, Math.min(1, (midi - 48) / 36));
-	return new THREE.Color().setHSL((hueFromMidi(midi) % 360) / 360, 0.78, 0.56 + oct * 0.12);
+	return new THREE.Color().setHSL((hueFromMidi(midi) % 360) / 360, 0.7, 0.58);
 }
 
 function pulseEnv(phase) {
@@ -109,22 +113,24 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 	renderer.setClearColor(NIGHT, 1);
 	renderer.outputColorSpace = THREE.SRGBColorSpace;
 	renderer.toneMapping = THREE.ACESFilmicToneMapping;
-	renderer.toneMappingExposure = 0.96;
+	renderer.toneMappingExposure = 0.9;
 	renderer.domElement.setAttribute('aria-hidden', 'true');
 	container.appendChild(renderer.domElement);
 
 	const scene = new THREE.Scene();
 	scene.background = new THREE.Color(NIGHT);
-	scene.fog = new THREE.FogExp2(NIGHT, 0.055);
+	scene.fog = new THREE.FogExp2(NIGHT, 0.05);
 
-	const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 60);
+	const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 80);
 	const camBase = new THREE.Vector3();
 	const look = new THREE.Vector3();
-	const lookBase = new THREE.Vector3(0, 0.15, -0.6);
+	const lookBase = new THREE.Vector3(0, 0, 0.2);
+	let parX = 0;
+	let parY = 0;
 
 	const composer = new EffectComposer(renderer);
 	composer.addPass(new RenderPass(scene, camera));
-	const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.62, 0.38, 0.42);
+	const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.4, 0.36, 0.72);
 	composer.addPass(bloom);
 	const grade = new ShaderPass(GradeShader);
 	composer.addPass(grade);
@@ -149,12 +155,17 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 	const ringGeo = new THREE.RingGeometry(0.2, 0.26, 48);
 
 	buildSet();
-	const particles = buildParticles(reduceMotion ? 80 : 160);
+	const mobileView = Math.min(window.innerWidth, window.innerHeight) < 820;
+	const particles = buildParticles(reduceMotion ? 70 : mobileView ? 90 : 150);
 	const rings = [0, 1].map(() => makeRing());
+	const reticle = makeRing();
+	const ripples = [0, 1, 2, 3].map(() => ({ mesh: makeRing(), life: 0 }));
+	let rippleI = 0;
+	const bursts = createBursts();
 
 	function buildSet() {
 		const ground = new THREE.Mesh(
-			new THREE.CircleGeometry(16, 64),
+			new THREE.CircleGeometry(22, 64),
 			new THREE.MeshBasicMaterial({ map: groundTexture(), color: 0xffffff })
 		);
 		ground.rotation.x = -Math.PI / 2;
@@ -287,7 +298,7 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 		const group = new THREE.Group();
 		group.position.copy(position);
 		group.position.y = 0;
-		const stemH = 0.85 + (midi % 5) * 0.08;
+		const stemH = 0.48 + (midi % 5) * 0.045;
 		const stem = new THREE.Mesh(stemGeo, litMaterial(stemColor, 1));
 		stem.scale.y = stemH;
 		stem.position.y = stemH * 0.5;
@@ -312,7 +323,7 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 			head.add(pivot);
 			petals.push(petal);
 		}
-		const innerMat = litMaterial(color.clone().lerp(new THREE.Color('#fff6ea'), 0.35), 1);
+		const innerMat = litMaterial(color.clone().lerp(new THREE.Color('#fff6ea'), 0.22), 1);
 		materials.push(innerMat);
 		for (let i = 0; i < 4; i++) {
 			const pivot = new THREE.Group();
@@ -324,7 +335,7 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 			head.add(pivot);
 			petals.push(petal);
 		}
-		const coreMat = litMaterial(color.clone().lerp(new THREE.Color('#fffaf4'), 0.62), 1);
+		const coreMat = litMaterial(color.clone().lerp(new THREE.Color('#fffaf4'), 0.28), 1);
 		materials.push(coreMat);
 		const core = new THREE.Mesh(coreGeo, coreMat);
 		core.position.y = 0.08;
@@ -335,7 +346,7 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 		const discMat = new THREE.MeshBasicMaterial({
 			color,
 			transparent: true,
-			opacity: 0.28,
+			opacity: 0.2,
 			depthWrite: false,
 			blending: THREE.AdditiveBlending,
 			toneMapped: false,
@@ -353,7 +364,7 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 			map: glow,
 			color,
 			transparent: true,
-			opacity: 0.4,
+			opacity: 0.22,
 			depthWrite: false,
 			blending: THREE.AdditiveBlending,
 			toneMapped: false
@@ -361,8 +372,24 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 		materials.push(haloMat);
 		const halo = new THREE.Sprite(haloMat);
 		halo.position.y = stemH + 0.15;
-		halo.scale.set(1.1, 1.1, 1);
+		halo.scale.set(1.35, 1.35, 1);
 		group.add(halo);
+
+		const poolMat = new THREE.MeshBasicMaterial({
+			color,
+			transparent: true,
+			opacity: 0.14,
+			depthWrite: false,
+			blending: THREE.AdditiveBlending,
+			toneMapped: false,
+			side: THREE.DoubleSide
+		});
+		materials.push(poolMat);
+		const pool = new THREE.Mesh(discGeo, poolMat);
+		pool.rotation.x = -Math.PI / 2;
+		pool.position.y = 0.015;
+		pool.scale.setScalar(1.7);
+		group.add(pool);
 
 		stem.userData.id = id;
 		rayMeshes.push(stem);
@@ -376,6 +403,7 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 			core,
 			disc,
 			halo,
+			pool,
 			materials,
 			period,
 			born,
@@ -411,32 +439,112 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 		flower.removed = true;
 	}
 
-	function clampGarden(v) {
-		const r = Math.hypot(v.x, v.z);
-		if (r > GARDEN_R) {
-			v.x *= GARDEN_R / r;
-			v.z *= GARDEN_R / r;
-		}
-		v.y = 0;
-		return v;
+	function createBursts() {
+		const sparks = 20;
+		const slotsN = 4;
+		const positions = new Float32Array(slotsN * sparks * 3);
+		const colors = new Float32Array(slotsN * sparks * 3);
+		positions.fill(0);
+		for (let i = 1; i < positions.length; i += 3) positions[i] = -20;
+		const geo = new THREE.BufferGeometry();
+		geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+		geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+		const mat = new THREE.PointsMaterial({
+			size: 0.14,
+			vertexColors: true,
+			transparent: true,
+			opacity: 0.95,
+			depthWrite: false,
+			blending: THREE.AdditiveBlending,
+			toneMapped: false,
+			sizeAttenuation: true
+		});
+		const points = new THREE.Points(geo, mat);
+		points.frustumCulled = false;
+		scene.add(points);
+		const slots = Array.from({ length: slotsN }, () => ({
+			life: 0,
+			origin: new THREE.Vector3(),
+			color: new THREE.Color(),
+			dirs: Array.from({ length: sparks }, (_, i) => {
+				const a = (i / sparks) * Math.PI * 2 + (i % 3) * 0.2;
+				const up = 0.35 + (i % 5) * 0.18;
+				return new THREE.Vector3(Math.cos(a), up, Math.sin(a));
+			})
+		}));
+		return { sparks, positions, colors, geo, slots };
 	}
 
-	function groundAt(nx, ny) {
+	function burst(flower) {
+		const slot = bursts.slots.find((s) => s.life <= 0) || bursts.slots[0];
+		slot.life = 1;
+		const from = flower.headWorld && flower.headWorld.y > 0.05 ? flower.headWorld : flower.group.position;
+		slot.origin.set(from.x, Math.max(from.y, 0.35), from.z);
+		slot.color.copy(colorFromMidi(flower.midi));
+	}
+
+	function ripple(pos, midi) {
+		const slot = ripples[rippleI % ripples.length];
+		rippleI += 1;
+		slot.life = 1;
+		slot.mesh.visible = true;
+		slot.mesh.position.set(pos.x, 0.04, pos.z);
+		slot.mesh.material.color.copy(colorFromMidi(midi));
+		slot.mesh.scale.setScalar(0.35);
+	}
+
+	function setReticle(pos) {
+		if (!pos) {
+			reticle.visible = false;
+			return;
+		}
+		reticle.visible = true;
+		reticle.position.set(pos.x, 0.045, pos.z);
+		reticle.material.color.set(0xffe7c8);
+		reticle.material.opacity = 0.55;
+		reticle.scale.setScalar(0.7);
+	}
+
+	function setParallax(x, y) {
+		parX = x;
+		parY = y;
+	}
+
+	function aim(nx, ny) {
+		camera.updateWorldMatrix(true, false);
 		pointer.x = nx * 2 - 1;
 		pointer.y = -(ny * 2 - 1);
 		raycaster.setFromCamera(pointer, camera);
+	}
+
+	function groundAt(nx, ny) {
+		aim(nx, ny);
 		const hit = new THREE.Vector3();
-		let ok = raycaster.ray.intersectPlane(plane, hit);
-		if (ok) {
-			const dist = hit.clone().sub(raycaster.ray.origin).dot(raycaster.ray.direction);
-			if (dist < 0.2) ok = false;
+		if (!raycaster.ray.intersectPlane(plane, hit)) return null;
+		const dist = hit.clone().sub(raycaster.ray.origin).dot(raycaster.ray.direction);
+		if (!(dist > 0.05) || !Number.isFinite(hit.x)) return null;
+		const reach = Math.hypot(hit.x, hit.z);
+		if (reach > GARDEN_R) {
+			const origin = raycaster.ray.origin;
+			const dir = raycaster.ray.direction;
+			const ox = origin.x;
+			const oz = origin.z;
+			const dx = dir.x;
+			const dz = dir.z;
+			const a = dx * dx + dz * dz;
+			const b = 2 * (ox * dx + oz * dz);
+			const c = ox * ox + oz * oz - GARDEN_R * GARDEN_R;
+			const disc = b * b - 4 * a * c;
+			if (a < 1e-8 || disc < 0) return null;
+			const root = Math.sqrt(disc);
+			const tA = (-b - root) / (2 * a);
+			const tB = (-b + root) / (2 * a);
+			const t = [tA, tB].filter((t) => t > 0.05).sort((p, q) => p - q)[0];
+			if (t == null) return null;
+			hit.copy(origin).addScaledVector(dir, t);
 		}
-		if (!ok) {
-			camera.getWorldDirection(hit);
-			hit.multiplyScalar(6).add(camera.position);
-			hit.y = 0;
-		}
-		return clampGarden(hit);
+		hit.y = 0;
+		return hit;
 	}
 
 	function screenDist(world, nx, ny) {
@@ -448,13 +556,16 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 	}
 
 	function nearest(nx, ny, radius) {
+		camera.updateWorldMatrix(true, false);
 		let best = null;
 		let bestD = radius;
 		for (const flower of flowers) {
 			if (flower.fading || flower.removed) continue;
+			const mid = flower.base.clone().lerp(flower.headWorld, 0.72);
 			const d = Math.min(
 				screenDist(flower.base, nx, ny),
-				screenDist(flower.headWorld, nx, ny)
+				screenDist(flower.headWorld, nx, ny),
+				screenDist(mid, nx, ny)
 			);
 			if (d < bestD) {
 				bestD = d;
@@ -492,17 +603,56 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 		ring.material.color.copy(colorFromMidi(intent.midi));
 	}
 
+	function stepFx(dt) {
+		for (const slot of ripples) {
+			if (slot.life <= 0) {
+				slot.mesh.visible = false;
+				continue;
+			}
+			slot.life -= dt / 0.95;
+			const t = 1 - Math.max(slot.life, 0);
+			slot.mesh.visible = slot.life > 0;
+			slot.mesh.scale.setScalar(0.35 + t * 2.6);
+			slot.mesh.material.opacity = Math.max(slot.life, 0) * 0.5;
+		}
+		const { sparks, positions, colors, geo, slots } = bursts;
+		for (let s = 0; s < slots.length; s++) {
+			const slot = slots[s];
+			const base = s * sparks;
+			if (slot.life <= 0) {
+				for (let i = 0; i < sparks; i++) positions[(base + i) * 3 + 1] = -20;
+				continue;
+			}
+			slot.life -= dt / 0.8;
+			const t = 1 - Math.max(slot.life, 0);
+			const fade = Math.max(slot.life, 0);
+			for (let i = 0; i < sparks; i++) {
+				const d = slot.dirs[i];
+				const dist = t * (0.85 + (i % 4) * 0.16);
+				positions[(base + i) * 3] = slot.origin.x + d.x * dist;
+				positions[(base + i) * 3 + 1] = slot.origin.y + d.y * dist * 0.75 - t * t * 0.7;
+				positions[(base + i) * 3 + 2] = slot.origin.z + d.z * dist;
+				colors[(base + i) * 3] = slot.color.r * fade;
+				colors[(base + i) * 3 + 1] = slot.color.g * fade;
+				colors[(base + i) * 3 + 2] = slot.color.b * fade;
+			}
+		}
+		geo.attributes.position.needsUpdate = true;
+		geo.attributes.color.needsUpdate = true;
+	}
+
 	function update(dt, musicTime, clock) {
 		const amp = reduceMotion ? 0.12 : 1;
-		camera.position.x = camBase.x + Math.sin(clock * 0.07) * 0.55 * amp;
-		camera.position.y = camBase.y + Math.sin(clock * 0.05) * 0.16 * amp;
-		camera.position.z = camBase.z + Math.cos(clock * 0.06) * 0.3 * amp;
+		camera.position.x = camBase.x + Math.sin(clock * 0.07) * 0.28 * amp + parX * 0.46;
+		camera.position.y = camBase.y + Math.sin(clock * 0.05) * 0.08 * amp - parY * 0.2;
+		camera.position.z = camBase.z + Math.cos(clock * 0.06) * 0.16 * amp;
 		look.set(
-			lookBase.x + Math.sin(clock * 0.04) * 0.28 * amp,
+			lookBase.x + Math.sin(clock * 0.04) * 0.16 * amp + parX * 0.32,
 			lookBase.y,
-			lookBase.z + Math.cos(clock * 0.045) * 0.18 * amp
+			lookBase.z + Math.cos(clock * 0.045) * 0.1 * amp + parY * 0.18
 		);
 		camera.lookAt(look);
+		camera.updateWorldMatrix(true, false);
 
 		const pos = particles.positions;
 		const seeds = particles.seeds;
@@ -527,7 +677,7 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 			const age = Math.max(0, musicTime - flower.born);
 			const intro = Math.max(0, Math.min(1, age / 0.7));
 			const presence = intro * intro * (3 - 2 * intro) * Math.max(flower.fade, 0);
-			flower.group.scale.setScalar(Math.max(presence, 0.001));
+			flower.group.scale.setScalar(Math.max(presence, 0.001) * FLOWER_SCALE);
 			let elapsed = musicTime - flower.origin;
 			if (elapsed < 0) elapsed = 0;
 			const phase = (elapsed % flower.period) / flower.period;
@@ -541,19 +691,21 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 			});
 			flower.core.scale.setScalar(0.8 + env * 0.45);
 			flower.head.rotation.y += dt * flower.spin;
-			flower.disc.material.opacity = (0.1 + env * 0.22) * flower.fade;
-			flower.disc.scale.setScalar(0.55 + env * 0.4);
-			flower.halo.material.opacity = (0.18 + env * 0.55) * flower.fade;
+			flower.disc.material.opacity = (0.08 + env * 0.16) * flower.fade;
+			flower.disc.scale.setScalar(0.7 + env * 0.45);
+			flower.halo.material.opacity = (0.12 + env * 0.28) * flower.fade;
+			flower.pool.material.opacity = (0.08 + env * 0.1) * flower.fade;
 			const haloScale = (0.7 + env * 1.15) * Math.max(presence, 0.2);
 			flower.halo.scale.set(haloScale, haloScale, 1);
 			flower.materials.forEach((m) => {
-				if (m === flower.disc.material || m === flower.halo.material) return;
+				if (m === flower.disc.material || m === flower.halo.material || m === flower.pool.material) return;
 				m.opacity = flower.fade;
 			});
 			flower.group.getWorldPosition(flower.base);
 			flower.head.getWorldPosition(flower.headWorld);
 		}
 
+		stepFx(dt);
 		grade.uniforms.uTime.value = clock;
 	}
 
@@ -566,11 +718,11 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 		const h = Math.max(1, window.innerHeight);
 		const narrow = w / h < 0.9;
 		if (narrow) {
-			camBase.set(0.1, 6.4, 8.6);
-			camera.fov = 56;
+			camBase.set(0.06, 9.1, 4.15);
+			camera.fov = 58;
 		} else {
-			camBase.set(0.2, 4.35, 7.1);
-			camera.fov = 46;
+			camBase.set(0.1, 8.05, 4.85);
+			camera.fov = 50;
 		}
 		camera.aspect = w / h;
 		camera.updateProjectionMatrix();
@@ -579,8 +731,10 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 		renderer.setSize(w, h, false);
 		composer.setPixelRatio(pr);
 		composer.setSize(w, h);
-		bloom.setSize(Math.max(2, Math.floor(w * pr * 0.65)), Math.max(2, Math.floor(h * pr * 0.65)));
-		bloom.strength = narrow ? 0.5 : 0.62;
+		const bloomScale = narrow ? 0.45 : 0.6;
+		bloom.setSize(Math.max(2, Math.floor(w * pr * bloomScale)), Math.max(2, Math.floor(h * pr * bloomScale)));
+		bloom.strength = narrow ? 0.32 : 0.4;
+		bloom.threshold = 0.72;
 	}
 
 	resize();
@@ -590,6 +744,10 @@ export function createGarden(container, { reduceMotion = false } = {}) {
 	return {
 		plant,
 		fade,
+		burst,
+		ripple,
+		setReticle,
+		setParallax,
 		groundAt,
 		nearest,
 		pick,

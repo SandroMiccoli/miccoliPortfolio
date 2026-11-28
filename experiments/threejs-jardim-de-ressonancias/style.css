@@ -85,22 +85,32 @@ body:has(.jd-root),
 	max-width: min(36rem, calc(100% - 2rem));
 	text-align: center;
 	letter-spacing: 0.08em;
-	font-size: 0.78rem;
-	font-weight: 300;
-	color: rgba(244, 239, 230, 0.78);
+	font-size: 15px;
+	font-weight: 400;
+	color: rgba(246, 241, 232, 0.94);
 	pointer-events: none;
 	text-shadow: 0 0 16px rgba(0, 0, 0, 0.6);
 }
 
 .jd-status {
-	bottom: calc(2.7rem + env(safe-area-inset-bottom));
-	letter-spacing: 0.02em;
-	font-size: 0.72rem;
-	color: rgba(244, 239, 230, 0.55);
+	bottom: calc(3.15rem + env(safe-area-inset-bottom));
+	letter-spacing: 0.04em;
+	font-size: 15px;
+	color: rgba(246, 241, 232, 0.9);
+	transition: opacity 1.2s ease;
+}
+
+.jd-status.is-gone {
+	opacity: 0;
 }
 
 .jd-hint {
 	transition: opacity 1.4s ease;
+}
+
+.jd-root[data-input="pointer"] .jd-how,
+.jd-root[data-input="pointer"] .jd-how-en {
+	display: none;
 }
 
 .jd-hint.is-gone {
