@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="color-scheme" content="dark">
+	<link rel="apple-touch-icon" sizes="180x180" href="/images/favicon/apple-touch-icon.png">
+	<link rel="icon" type="image/png" sizes="32x32" href="/images/favicon/favicon-32x32.png">
+	<link rel="icon" type="image/png" sizes="16x16" href="/images/favicon/favicon-16x16.png">
+	<link rel="manifest" href="/images/favicon/site.webmanifest">
+	<link rel="shortcut icon" href="/images/favicon/favicon.ico">
+	<title>Jardim de ressonâncias</title>
+	<meta name="description" content="Uma flor de luz para cada voz, desafinando devagar.">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Outfit:wght@300;400&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<div class="jd-root">
+		<div id="jd-stage"></div>
+		<div class="jd-cursor" id="jd-cursor-0"></div>
+		<div class="jd-cursor" id="jd-cursor-1"></div>
+		<p class="jd-status" id="jd-status" role="status" hidden></p>
+		<p class="jd-hint" id="jd-hint" hidden></p>
+		<div class="jd-veil" id="jd-veil">
+			<div class="jd-card">
+				<div class="jd-mark" aria-hidden="true"></div>
+				<h1 class="jd-title">Jardim de ressonâncias</h1>
+				<p class="jd-line" lang="pt">Uma flor de luz para cada voz, desafinando devagar.</p>
+				<p class="jd-line jd-line--en" lang="en">A flower of light for every voice, slowly slipping out of phase.</p>
+				<button class="jd-enter" id="jd-enter" type="button">entrar no jardim</button>
+				<ul class="jd-how">
+					<li>mão aberta planta</li>
+					<li>mão fechada colhe</li>
+				</ul>
+				<p class="jd-how-en" lang="en">Open palm plants. Closed fist harvests.</p>
+				<p class="jd-error" id="jd-error" hidden>Este jardim precisa de WebGL.</p>
+			</div>
+		</div>
+		<video class="jd-cam" id="jd-cam" playsinline muted></video>
+	</div>
+	<script type="importmap">
+		{
+			"imports": {
+				"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+				"three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+				"tone": "https://cdn.jsdelivr.net/npm/tone@15.1.22/+esm",
+				"@mediapipe/tasks-vision": "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/vision_bundle.mjs"
+			}
+		}
+	</script>
+	<script type="module" src="js/main.js"></script>
+</body>
+</html>

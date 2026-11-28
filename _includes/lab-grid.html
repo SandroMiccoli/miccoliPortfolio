@@ -1,9 +1,11 @@
 <div class="lab-grid-container">
 	<div class="lab-grid" id="lab-grid">
+		{% comment %}hidden: true stays on its own URL but off every listing, including show_all.{% endcomment %}
+		{% assign listed_experiments = site.experiments | where_exp: "item", "item.hidden != true" %}
 		{% if include.show_all or page.show_all %}
-			{% assign filtered_experiments = site.experiments %}
+			{% assign filtered_experiments = listed_experiments %}
 		{% else %}
-			{% assign filtered_experiments = site.experiments | where: 'show_on_home', true %}
+			{% assign filtered_experiments = listed_experiments | where: 'show_on_home', true %}
 		{% endif %}
 		{% assign sorted_experiments = filtered_experiments | sort: 'date' | reverse %}
 		{% for experiment in sorted_experiments %}

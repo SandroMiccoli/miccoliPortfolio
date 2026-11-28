@@ -26,6 +26,11 @@ defaults:
     values:
       layout: "lab-experiment"
       image: /images/favicon/favicon.png
+  -
+    scope:
+      path: "experiments/threejs-jardim-de-ressonancias"
+    values:
+      sitemap: false
 
 markdown: kramdown
 

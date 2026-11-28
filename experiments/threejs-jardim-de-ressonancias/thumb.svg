@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" role="img" aria-label="Jardim de ressonâncias">
+  <rect width="640" height="640" fill="#07060d"/>
+  <circle cx="320" cy="430" r="180" fill="#141628"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M250 430c20-70 40-90 70-150" stroke="#c9854a" stroke-width="3"/>
+    <path d="M390 450c-10-80 10-110 40-160" stroke="#6ea8c9" stroke-width="3"/>
+    <path d="M320 460c0-60 8-90 8-140" stroke="#d06a8a" stroke-width="3"/>
+  </g>
+  <g>
+    <circle cx="320" cy="300" r="16" fill="#f2c1d0"/>
+    <circle cx="318" cy="286" r="7" fill="#fff4ea"/>
+    <circle cx="332" cy="296" r="6" fill="#ffd0e4"/>
+    <circle cx="310" cy="302" r="5" fill="#e8a0c0"/>
+    <circle cx="250" cy="270" r="14" fill="#f0b27a"/>
+    <circle cx="244" cy="258" r="6" fill="#ffe7c4"/>
+    <circle cx="430" cy="280" r="13" fill="#9fd0ea"/>
+    <circle cx="438" cy="270" r="6" fill="#e7f6ff"/>
+  </g>
+  <g fill="#ffe6bf">
+    <circle cx="120" cy="160" r="1.4" opacity="0.7"/>
+    <circle cx="200" cy="120" r="1.1" opacity="0.5"/>
+    <circle cx="480" cy="140" r="1.5" opacity="0.6"/>
+    <circle cx="540" cy="210" r="1.2" opacity="0.45"/>
+    <circle cx="160" cy="240" r="1" opacity="0.4"/>
+  </g>
+</svg>
