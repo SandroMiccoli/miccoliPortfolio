@@ -244,14 +244,18 @@ function fillPopup(partner) {
   text.textContent = partner.description;
   mark.textContent = markFor(partner.name);
 
+  const frame = logo.parentElement;
   if (partner.logo) {
     logo.hidden = false;
     mark.hidden = true;
-    logo.src = partner.logo;
+    frame.classList.add("has-logo");
+    // Logos are paths inside assets/, resolved like the floor SVGs so embeds keep working.
+    logo.src = /^(https?:)?\/\//.test(partner.logo) ? partner.logo : assetUrl(partner.logo);
   } else {
     logo.hidden = true;
     logo.removeAttribute("src");
     mark.hidden = false;
+    frame.classList.remove("has-logo");
   }
 
   if (partner.href) {
@@ -659,7 +663,12 @@ function syncZoomButtons() {
   stage.classList.toggle("is-zoomed", view.scale > 1);
 }
 
-function applyView({ animate = false } = {}) {
+const ZOOM_EASE = "power3.out";
+const ZOOM_DURATION = 0.7;
+const WHEEL_DURATION = 0.55;
+const WHEEL_SENSITIVITY = 0.0012;
+
+function applyView({ animate = false, duration = ZOOM_DURATION, ease = ZOOM_EASE } = {}) {
   clampView();
   const vars = {
     x: view.x,
@@ -673,7 +682,7 @@ function applyView({ animate = false } = {}) {
     },
   };
   if (animate && !prefersReducedMotion()) {
-    gsap.to(world, { ...vars, duration: 0.35, ease: "power2.out" });
+    gsap.to(world, { ...vars, duration, ease });
   } else {
     gsap.killTweensOf(world);
     gsap.set(world, vars);
@@ -689,7 +698,7 @@ function resetView(animate = false) {
   applyView({ animate });
 }
 
-function zoomAt(clientX, clientY, nextScale, animate = false) {
+function zoomAt(clientX, clientY, nextScale, animate = false, motionVars = {}) {
   const rect = stage.getBoundingClientRect();
   const px = clientX - rect.left;
   const py = clientY - rect.top;
@@ -699,7 +708,7 @@ function zoomAt(clientX, clientY, nextScale, animate = false) {
   view.scale = scale;
   view.x = px - wx * scale;
   view.y = py - wy * scale;
-  applyView({ animate });
+  applyView({ animate, ...motionVars });
 }
 
 function zoomBy(factor) {
@@ -809,8 +818,11 @@ async function onResultClick(event) {
 
 function onWheel(event) {
   event.preventDefault();
-  const factor = event.deltaY < 0 ? 1.12 : 1 / 1.12;
-  zoomAt(event.clientX, event.clientY, view.scale * factor);
+  // Line/page deltas (some mice, Firefox) come in much smaller units than pixels.
+  const unit = event.deltaMode === 1 ? 33 : event.deltaMode === 2 ? 400 : 1;
+  const delta = Math.max(-120, Math.min(120, event.deltaY * unit));
+  const factor = Math.exp(-delta * WHEEL_SENSITIVITY);
+  zoomAt(event.clientX, event.clientY, view.scale * factor, true, { duration: WHEEL_DURATION });
 }
 
 const pointers = new Map();
@@ -903,7 +915,9 @@ function bind() {
     clearSelection({ restoreFocus: true });
   });
   document.querySelector("#nrf-popup-logo").addEventListener("error", () => {
-    document.querySelector("#nrf-popup-logo").hidden = true;
+    const logo = document.querySelector("#nrf-popup-logo");
+    logo.hidden = true;
+    logo.parentElement.classList.remove("has-logo");
     document.querySelector("#nrf-popup-mark").hidden = false;
   });
   search.addEventListener("focus", () => setListOpen(true));

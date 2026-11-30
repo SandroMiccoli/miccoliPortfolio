@@ -94,7 +94,7 @@ body {
   position: absolute;
   z-index: 8;
   top: calc(100% + 0.4rem);
-  right: 0;
+  left: 0;
   width: max(100%, 20rem);
   max-height: min(22rem, 52vh);
   overflow: auto;
@@ -201,7 +201,7 @@ body {
   position: relative;
   z-index: 7;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
@@ -209,7 +209,8 @@ body {
 
 .nrf-canvas {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 0.75rem;
 }
 
@@ -279,6 +280,7 @@ body {
   width: auto;
   aspect-ratio: 1340 / 472;
   touch-action: none;
+  border-radius: 1.25rem;
   outline: 2px solid transparent;
   outline-offset: 0;
   transition: outline-color 0.4s ease;
@@ -298,6 +300,7 @@ body {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  border-radius: inherit;
 }
 
 .nrf-world {
@@ -451,11 +454,32 @@ body {
   overflow: hidden;
 }
 
+/* A real logo gets its own row: most are wide wordmarks that would shrink to nothing in the square. */
+.nrf-popup__card:has(.has-logo) {
+  grid-template-columns: 1fr;
+}
+
+.nrf-popup__logo.has-logo {
+  grid-column: 1 / -1;
+  justify-self: start;
+  width: 11rem;
+  max-width: calc(100% - 2.5rem);
+  height: 3rem;
+  border-radius: 0;
+  background: transparent;
+  place-items: center start;
+}
+
 .nrf-popup__logo img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  background: #fff;
+  object-position: left center;
+}
+
+.nrf-popup__logo img[hidden],
+.nrf-popup__logo span[hidden] {
+  display: none;
 }
 
 .nrf-popup__logo span {
@@ -542,8 +566,9 @@ body {
 .nrf-zoom {
   position: static;
   flex: none;
+  align-self: flex-start;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 0.35rem;
 }
 
@@ -603,16 +628,6 @@ body {
     width: 100%;
   }
 
-  .nrf-canvas {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .nrf-zoom {
-    flex-direction: row;
-    justify-content: flex-end;
-  }
-
   .nrf-popup__card {
     grid-template-columns: 3.25rem 1fr;
   }
@@ -620,5 +635,10 @@ body {
   .nrf-popup__logo {
     width: 3.25rem;
     height: 3.25rem;
+  }
+
+  .nrf-popup__logo.has-logo {
+    width: 9rem;
+    height: 2.5rem;
   }
 }
