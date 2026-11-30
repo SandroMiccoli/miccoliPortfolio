@@ -229,6 +229,23 @@ function resetFloor(floor) {
   });
 }
 
+// Logos are paths inside assets/, resolved like the floor SVGs so embeds keep working.
+function logoUrl(path) {
+  return /^(https?:)?\/\//.test(path) ? path : assetUrl(path);
+}
+
+// Warm the cache after the map is up so a card's logo is ready the moment it opens.
+const preloaded = [];
+function preloadLogos() {
+  for (const partner of Object.values(partners)) {
+    if (!partner.logo) continue;
+    const img = new Image();
+    img.decoding = "async";
+    img.src = logoUrl(partner.logo);
+    preloaded.push(img);
+  }
+}
+
 function fillPopup(partner) {
   const name = document.querySelector("#nrf-popup-name");
   const meta = document.querySelector("#nrf-popup-meta");
@@ -246,14 +263,29 @@ function fillPopup(partner) {
 
   const frame = logo.parentElement;
   if (partner.logo) {
+    const url = logoUrl(partner.logo);
     logo.hidden = false;
     mark.hidden = true;
     frame.classList.add("has-logo");
-    // Logos are paths inside assets/, resolved like the floor SVGs so embeds keep working.
-    logo.src = /^(https?:)?\/\//.test(partner.logo) ? partner.logo : assetUrl(partner.logo);
+    // The <img> is reused, so it keeps showing the previous logo until the new one arrives.
+    // Hide it until this logo is ready; the frame has a fixed size, so nothing shifts.
+    logo.style.visibility = "hidden";
+    logo.onload = () => {
+      if (logo.dataset.want === url) logo.style.visibility = "";
+    };
+    logo.onerror = () => {
+      if (logo.dataset.want !== url) return;
+      logo.hidden = true;
+      mark.hidden = false;
+      frame.classList.remove("has-logo");
+    };
+    logo.dataset.want = url;
+    logo.src = url;
+    if (logo.complete && logo.naturalWidth) logo.style.visibility = "";
   } else {
     logo.hidden = true;
     logo.removeAttribute("src");
+    delete logo.dataset.want;
     mark.hidden = false;
     frame.classList.remove("has-logo");
   }
@@ -961,6 +993,8 @@ async function init() {
     applyView();
     playIntro();
     track("map_view");
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
+    idle(preloadLogos);
   } catch (error) {
     if (loading) {
       loading.hidden = false;
