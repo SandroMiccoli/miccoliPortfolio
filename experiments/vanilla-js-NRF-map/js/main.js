@@ -1,4 +1,5 @@
 import { partners } from "./partners.js";
+import { track } from "./tracking.js";
 
 const gsap = window.gsap;
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -430,6 +431,11 @@ function selectBooth(booth) {
   placePopup(booth);
   syncList();
   status.textContent = `${partner.name}, booth ${partner.booth}`;
+  track("booth_select", {
+    partner: partner.name,
+    booth: partner.booth,
+    floor: partner.floor,
+  });
 }
 
 function clearSelection({ restoreFocus = false, animate = true } = {}) {
@@ -454,6 +460,7 @@ function clearSelection({ restoreFocus = false, animate = true } = {}) {
   shrinkPopup();
   syncList();
   status.textContent = "Selection cleared";
+  track("booth_clear", { partner: partners[booth.dataset.booth]?.name || "", booth: booth.dataset.booth });
   if (restoreFocus) booth.focus({ preventScroll: true });
 }
 
@@ -467,6 +474,7 @@ function showFloor(floorId) {
   const incoming = floors[floorId];
   current = floorId;
   setTab(floorId);
+  track("floor_change", { floor: floorId });
 
   if (motion) motion.kill();
   const reduce = prefersReducedMotion();
@@ -873,10 +881,16 @@ function onPointerUp(event) {
   if (!pan) stage.classList.remove("is-panning");
 }
 
+let searchTimer = 0;
+
 function onSearchEdit() {
   query = search.value;
   applyQuery();
   if (document.activeElement === search) setListOpen(true);
+  window.clearTimeout(searchTimer);
+  searchTimer = window.setTimeout(() => {
+    track("search", { query: query.trim() });
+  }, 400);
 }
 
 function bind() {
@@ -932,6 +946,7 @@ async function init() {
     renderList();
     applyView();
     playIntro();
+    track("map_view");
   } catch (error) {
     if (loading) {
       loading.hidden = false;
