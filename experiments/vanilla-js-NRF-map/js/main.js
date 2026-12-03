@@ -651,12 +651,12 @@ function onKeydown(event) {
   }
   if (event.key === "+" || event.key === "=") {
     event.preventDefault();
-    zoomBy(1.25);
+    zoomBy(ZOOM_STEP);
     return;
   }
   if (event.key === "-" || event.key === "_") {
     event.preventDefault();
-    zoomBy(1 / 1.25);
+    zoomBy(1 / ZOOM_STEP);
     return;
   }
   if (event.key === "0") {
@@ -695,10 +695,12 @@ function syncZoomButtons() {
   stage.classList.toggle("is-zoomed", view.scale > 1);
 }
 
-const ZOOM_EASE = "power3.out";
-const ZOOM_DURATION = 0.7;
-const WHEEL_DURATION = 0.55;
-const WHEEL_SENSITIVITY = 0.0012;
+const ZOOM_EASE = "sine.inout";
+const ZOOM_DURATION = 0.8;
+const WHEEL_DURATION = 0.6;
+const WHEEL_SENSITIVITY = 0.0025;
+// Each +/− click (and keyboard +/−) zooms by this factor. Lower = subtler.
+const ZOOM_STEP = 1.5;
 
 function applyView({ animate = false, duration = ZOOM_DURATION, ease = ZOOM_EASE } = {}) {
   clampView();
@@ -968,8 +970,8 @@ function bind() {
     if (event.target.closest(".nrf-result")) event.preventDefault();
   });
   results.addEventListener("click", onResultClick);
-  zoomIn.addEventListener("click", () => zoomBy(1.25));
-  zoomOut.addEventListener("click", () => zoomBy(1 / 1.25));
+  zoomIn.addEventListener("click", () => zoomBy(ZOOM_STEP));
+  zoomOut.addEventListener("click", () => zoomBy(1 / ZOOM_STEP));
   zoomFit.addEventListener("click", () => resetView(true));
   viewport.addEventListener("wheel", onWheel, { passive: false });
   viewport.addEventListener("pointerdown", onPointerDown);
