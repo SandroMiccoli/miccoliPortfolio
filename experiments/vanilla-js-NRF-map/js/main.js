@@ -6,6 +6,14 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const BLUE = "#1234FF";
 const DIM = "#D9D9D9";
 const PAD = 3;
+const MAP_W = 1340;
+const MAP_H = 472;
+const HOME_FILL = "#6EFFD2";
+const mobileQuery = window.matchMedia("(max-width: 720px)");
+
+function isMobile() {
+  return mobileQuery.matches;
+}
 
 const root = document.querySelector("#nrf");
 const stage = document.querySelector("#nrf-stage");
@@ -309,6 +317,14 @@ function measurePopup(booth) {
   const height = popup.offsetHeight;
   const gap = 16;
   const margin = 8;
+  if (isMobile()) {
+    // Phone: the card spans the map's width and sits across its top edge.
+    popup.classList.add("is-docked", "is-top");
+    popup.dataset.side = "top";
+    return { x: 0, y: -Math.round(popup.offsetHeight / 2), side: "top" };
+  }
+  popup.classList.remove("is-top");
+
   const dock = stageBox.width < 780 || height + margin * 2 > stageBox.height;
 
   if (dock) {
@@ -346,6 +362,7 @@ function popupOrigin(side) {
   const tail = popup.style.getPropertyValue("--tail-y") || "50%";
   if (side === "left") return `right ${tail}`;
   if (side === "bottom") return "center bottom";
+  if (side === "top") return "center center";
   return `left ${tail}`;
 }
 
@@ -505,10 +522,10 @@ function showFloor(floorId) {
   if (!floors[floorId] || animating) return Promise.resolve();
   if (floorId === current) return Promise.resolve();
   clearSelection({ animate: false });
-  resetView();
   const outgoing = floors[current];
   const incoming = floors[floorId];
   current = floorId;
+  resetView();
   setTab(floorId);
   track("floor_change", { floor: floorId });
 
@@ -680,18 +697,42 @@ function onTabKeydown(event) {
   tabs[next].focus();
 }
 
+// The map covers the stage at scale 1. On desktop the stage has the map's ratio, so this is
+// the stage itself; on a phone the stage is portrait, so the map fills its height and pans sideways.
+function baseSize() {
+  const fit = Math.max(stage.clientWidth / MAP_W, stage.clientHeight / MAP_H);
+  return { w: MAP_W * fit, h: MAP_H * fit, fit };
+}
+
+function canPan() {
+  const base = baseSize();
+  return base.w * view.scale > stage.clientWidth + 1 || base.h * view.scale > stage.clientHeight + 1;
+}
+
 function clampView() {
   const width = stage.clientWidth;
   const height = stage.clientHeight;
+  const base = baseSize();
   view.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale));
-  view.x = Math.min(0, Math.max(width * (1 - view.scale), view.x));
-  view.y = Math.min(0, Math.max(height * (1 - view.scale), view.y));
+  view.x = Math.min(0, Math.max(width - base.w * view.scale, view.x));
+  view.y = Math.min(0, Math.max(height - base.h * view.scale, view.y));
+}
+
+// Where scale 1 starts: centred on the Verifone booth when this floor has it, else the middle.
+function homeX() {
+  const base = baseSize();
+  const width = stage.clientWidth;
+  if (base.w <= width + 1) return 0;
+  let cx = MAP_W / 2;
+  const home = floors[current]?.el.querySelector(`rect[fill="${HOME_FILL}"]`);
+  if (home) cx = parseFloat(home.getAttribute("x")) + parseFloat(home.getAttribute("width")) / 2;
+  return width / 2 - cx * base.fit;
 }
 
 function syncZoomButtons() {
   zoomIn.disabled = view.scale >= MAX_SCALE - 0.001;
   zoomOut.disabled = view.scale <= MIN_SCALE + 0.001;
-  zoomFit.disabled = view.scale === 1 && view.x === 0 && view.y === 0;
+  zoomFit.disabled = view.scale === 1 && Math.abs(view.x - homeX()) < 1 && view.y === 0;
   stage.classList.toggle("is-zoomed", view.scale > 1);
 }
 
@@ -707,8 +748,8 @@ function applyView({ animate = false, duration = ZOOM_DURATION, ease = ZOOM_EASE
   const vars = {
     x: view.x,
     y: view.y,
-    width: stage.clientWidth * view.scale,
-    height: stage.clientHeight * view.scale,
+    width: baseSize().w * view.scale,
+    height: baseSize().h * view.scale,
     force3D: false,
     overwrite: "auto",
     onUpdate() {
@@ -726,7 +767,7 @@ function applyView({ animate = false, duration = ZOOM_DURATION, ease = ZOOM_EASE
 }
 
 function resetView(animate = false) {
-  view.x = 0;
+  view.x = homeX();
   view.y = 0;
   view.scale = 1;
   applyView({ animate });
@@ -892,7 +933,7 @@ function onPointerDown(event) {
     pinch = { dist: pointerSpan(), scale: view.scale, x: mid.x, y: mid.y };
     return;
   }
-  if (view.scale <= 1) return;
+  if (!canPan()) return;
   pan = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: view.x, oy: view.y, moved: false };
 }
 
@@ -978,7 +1019,14 @@ function bind() {
   viewport.addEventListener("pointermove", onPointerMove);
   viewport.addEventListener("pointerup", onPointerUp);
   viewport.addEventListener("pointercancel", onPointerUp);
+  let wasMobile = isMobile();
   window.addEventListener("resize", () => {
+    if (isMobile() !== wasMobile) {
+      wasMobile = isMobile();
+      if (selected) clearSelection({ animate: false });
+      resetView();
+      return;
+    }
     clampView();
     applyView();
   });
@@ -992,7 +1040,7 @@ async function init() {
       loadFloor(3, "floor-3.svg"),
     ]);
     renderList();
-    applyView();
+    resetView();
     playIntro();
     track("map_view");
     const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
