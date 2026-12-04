@@ -35,6 +35,16 @@ Use this only on a page that exists for the map, not as a block inside a layout 
 
 `js/main.js` and `js/partners.js` have to stay together. `assets/floor-1.svg` and `assets/floor-3.svg` have to stay one level above `js/`.
 
+## Screensaver
+
+When no one is using the map, it opens one partner after another. It goes through one floor in random order, then the other floor. It starts as soon as the map loads.
+
+Any click, tap, key press, scroll or mouse movement stops it, and the visitor takes over from where the map is. After 60 seconds without input it starts again: the search clears, the zoom resets, and the cycle starts over.
+
+It pauses while the tab is hidden or the map is out of view. Its selections do not send tracking events and are not read aloud by screen readers.
+
+The timings are at the top of the screensaver block in `js/main.js`: `SCREENSAVER_IDLE` (time without input before it starts again), `SCREENSAVER_DWELL` (time each partner stays open) and `SCREENSAVER_FIRST` (delay before the first partner opens).
+
 ## Tracking
 
 Page data lives in `js/tracking.js`.

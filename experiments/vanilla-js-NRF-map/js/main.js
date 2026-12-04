@@ -36,6 +36,9 @@ let motion = null;
 let popupTween = null;
 let animating = false;
 let query = "";
+// True while the screensaver drives the map: its selections are not the visitor's,
+// so they stay out of analytics and out of the screen reader's live region.
+let auto = false;
 const view = { x: 0, y: 0, scale: 1 };
 const MIN_SCALE = 1;
 const MAX_SCALE = 4;
@@ -54,6 +57,14 @@ const zoomFit = document.querySelector("#nrf-zoom-fit");
 if (!gsap) throw new Error("GSAP failed to load");
 
 gsap.defaults({ overwrite: "auto" });
+
+function emit(name, data) {
+  if (!auto) track(name, data);
+}
+
+function announce(text) {
+  if (!auto) status.textContent = text;
+}
 
 function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -483,8 +494,8 @@ function selectBooth(booth) {
   paintBooths(booth);
   placePopup(booth);
   syncList();
-  status.textContent = `${partner.name}, booth ${partner.booth}`;
-  track("booth_select", {
+  announce(`${partner.name}, booth ${partner.booth}`);
+  emit("booth_select", {
     partner: partner.name,
     booth: partner.booth,
     floor: partner.floor,
@@ -512,8 +523,8 @@ function clearSelection({ restoreFocus = false, animate = true } = {}) {
   stopPopupTween();
   shrinkPopup();
   syncList();
-  status.textContent = "Selection cleared";
-  track("booth_clear", { partner: partners[booth.dataset.booth]?.name || "", booth: booth.dataset.booth });
+  announce("Selection cleared");
+  emit("booth_clear", { partner: partners[booth.dataset.booth]?.name || "", booth: booth.dataset.booth });
   if (restoreFocus) booth.focus({ preventScroll: true });
 }
 
@@ -527,7 +538,7 @@ function showFloor(floorId) {
   current = floorId;
   resetView();
   setTab(floorId);
-  track("floor_change", { floor: floorId });
+  emit("floor_change", { floor: floorId });
 
   if (motion) motion.kill();
   const reduce = prefersReducedMotion();
@@ -1032,8 +1043,116 @@ function bind() {
   });
 }
 
+// Screensaver: while nobody touches the map, it opens one partner after another,
+// moving between floors. Any input hands control back; after SCREENSAVER_IDLE of quiet it resumes.
+const SCREENSAVER_IDLE = 60000;
+const SCREENSAVER_DWELL = 5000;
+const SCREENSAVER_FIRST = 2000;
+const screensaver = { on: false, timer: 0, idleTimer: 0, queue: [], nextFloor: null, onScreen: true, mouse: null };
+
+function shuffle(list) {
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+// A shuffled pass over one floor, then over the other: the floor changes once per pass.
+function nextAutoBooth() {
+  if (!screensaver.queue.length) {
+    const floorId = screensaver.nextFloor || current;
+    screensaver.nextFloor = floorId === 1 ? 3 : 1;
+    screensaver.queue = shuffle(floors[floorId]?.booths || []);
+  }
+  return screensaver.queue.shift();
+}
+
+function scheduleAutoStep(delay) {
+  window.clearTimeout(screensaver.timer);
+  screensaver.timer = window.setTimeout(autoStep, delay);
+}
+
+async function autoStep() {
+  if (!screensaver.on) return;
+  if (document.hidden || !screensaver.onScreen || animating) {
+    scheduleAutoStep(SCREENSAVER_DWELL);
+    return;
+  }
+  const booth = nextAutoBooth();
+  if (booth) {
+    const floorId = Number(booth.closest(".nrf-floor").dataset.floor);
+    if (floorId !== current) {
+      auto = true;
+      const change = showFloor(floorId);
+      auto = false;
+      await change;
+      if (!screensaver.on) return;
+    }
+    auto = true;
+    selectBooth(booth);
+    revealBooth(booth);
+    auto = false;
+  }
+  scheduleAutoStep(SCREENSAVER_DWELL);
+}
+
+function startScreensaver() {
+  if (screensaver.on || !floors[1] || !floors[3]) return;
+  screensaver.on = true;
+  screensaver.queue = [];
+  screensaver.nextFloor = null;
+  root.classList.add("is-screensaver");
+  auto = true;
+  setListOpen(false);
+  if (document.activeElement === search) search.blur();
+  if (query) {
+    query = "";
+    search.value = "";
+    applyQuery();
+  }
+  clearSelection();
+  resetView(true);
+  auto = false;
+  scheduleAutoStep(SCREENSAVER_FIRST);
+}
+
+function stopScreensaver() {
+  screensaver.on = false;
+  auto = false;
+  window.clearTimeout(screensaver.timer);
+  root.classList.remove("is-screensaver");
+}
+
+function onActivity(event) {
+  if (event.type === "pointermove") {
+    // Content moving under a still cursor can fire moves; only count a real change of position.
+    if (event.pointerType !== "mouse") return;
+    const last = screensaver.mouse;
+    screensaver.mouse = { x: event.clientX, y: event.clientY };
+    if (!last || (last.x === event.clientX && last.y === event.clientY)) return;
+  }
+  if (screensaver.on) stopScreensaver();
+  window.clearTimeout(screensaver.idleTimer);
+  screensaver.idleTimer = window.setTimeout(startScreensaver, SCREENSAVER_IDLE);
+}
+
+function bindScreensaver() {
+  for (const type of ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"]) {
+    window.addEventListener(type, onActivity, { capture: true, passive: true });
+  }
+  // In an iframe this watches the host page's viewport, so a map scrolled out of sight pauses.
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver((entries) => {
+      screensaver.onScreen = entries.some((entry) => entry.isIntersecting);
+    }).observe(stage);
+  }
+}
+
 async function init() {
   bind();
+  bindScreensaver();
   try {
     await Promise.all([
       loadFloor(1, "floor-1.svg"),
@@ -1043,6 +1162,7 @@ async function init() {
     resetView();
     playIntro();
     track("map_view");
+    startScreensaver();
     const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
     idle(preloadLogos);
   } catch (error) {
