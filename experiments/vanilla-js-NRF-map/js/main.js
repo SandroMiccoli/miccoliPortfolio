@@ -6,8 +6,10 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const BLUE = "#1234FF";
 const DIM = "#D9D9D9";
 const PAD = 3;
-const MAP_W = 1340;
-const MAP_H = 472;
+// The stage has Floor 3's proportions, the wider plan. Floor 1 is narrower: its SVG sits centred
+// in the same frame (preserveAspectRatio meet), and the pan limits stop at its own edges.
+const MAP_W = 1839;
+const MAP_H = 792;
 const HOME_FILL = "#6EFFD2";
 const mobileQuery = window.matchMedia("(max-width: 720px)");
 
@@ -151,9 +153,12 @@ function mountSvg(svgText, floorId) {
     .map((group) => prepareBooth(group, prefix))
     .filter(Boolean);
 
+  const box = svg.viewBox.baseVal;
   floors[floorId] = {
     id: floorId,
     el: hosts[floorId],
+    w: box && box.width ? box.width : MAP_W,
+    h: box && box.height ? box.height : MAP_H,
     booths,
     fills: booths.map((booth) => booth.querySelector(".booth-fill")),
   };
@@ -175,8 +180,9 @@ function staggerOrder(booths) {
 
 function distance(booth) {
   const point = centerOf(booth);
-  const x = point.x - 670;
-  const y = point.y - 236;
+  const box = booth.ownerSVGElement.viewBox.baseVal;
+  const x = point.x - box.width / 2;
+  const y = point.y - box.height / 2;
   return x * x + y * y;
 }
 
@@ -237,10 +243,10 @@ function desiredFill(booth) {
   return BLUE;
 }
 
-function resetFloor(floor) {
+function resetFloor(floor, fill = null) {
   gsap.killTweensOf(floor.fills);
-  floor.fills.forEach((fill) => {
-    gsap.set(fill, { fill: desiredFill(fill.closest(".booth")) });
+  floor.fills.forEach((item) => {
+    gsap.set(item, { fill: fill || desiredFill(item.closest(".booth")) });
   });
   floor.booths.forEach((booth) => {
     booth.classList.remove("is-selected");
@@ -382,7 +388,20 @@ function stopPopupTween() {
   popupTween = null;
 }
 
-function growPopup(booth) {
+// How the card opens and closes. A visitor's click gets a quick pop from the booth; the
+// screensaver, which repeats it every few seconds, gets a slow fade with a slight scale.
+const POPUP_MOTION = {
+  click: {
+    grow: { from: { autoAlpha: 1, scale: 0.12 }, duration: 0.26, ease: "back.out(1.6)" },
+    shrink: { to: { autoAlpha: 0, scale: 0.12 }, duration: 0.16, ease: "power2.in" },
+  },
+  screensaver: {
+    grow: { from: { autoAlpha: 0, scale: 0.94 }, duration: 0.7, ease: "power3.out" },
+    shrink: { to: { autoAlpha: 0, scale: 0.97 }, duration: 0.4, ease: "sine.inOut" },
+  },
+};
+
+function growPopup(booth, motion = POPUP_MOTION.click) {
   const partner = partners[booth.dataset.booth];
   fillPopup(partner);
   popup.setAttribute("aria-hidden", "false");
@@ -390,14 +409,16 @@ function growPopup(booth) {
   const placed = measurePopup(booth);
   const origin = popupOrigin(placed.side);
   const reduce = prefersReducedMotion();
+  // Position is set apart from the tween, so a pan can move the card while it is still opening.
+  gsap.set(popup, { x: placed.x, y: placed.y, transformOrigin: origin });
   popupTween = gsap.fromTo(
     popup,
-    { autoAlpha: 1, x: placed.x, y: placed.y, scale: reduce ? 1 : 0.12, transformOrigin: origin },
-    { autoAlpha: 1, x: placed.x, y: placed.y, scale: 1, duration: reduce ? 0 : 0.26, ease: "back.out(1.6)", overwrite: true }
+    reduce ? { autoAlpha: 1, scale: 1 } : motion.grow.from,
+    { autoAlpha: 1, scale: 1, duration: reduce ? 0 : motion.grow.duration, ease: motion.grow.ease, overwrite: true }
   );
 }
 
-function shrinkPopup(onComplete) {
+function shrinkPopup(onComplete, motion = POPUP_MOTION.click) {
   const reduce = prefersReducedMotion();
   if (reduce || Number(gsap.getProperty(popup, "opacity")) < 0.05) {
     gsap.set(popup, { autoAlpha: 0, scale: 1 });
@@ -405,16 +426,26 @@ function shrinkPopup(onComplete) {
     return;
   }
   popupTween = gsap.to(popup, {
-    scale: 0.12,
-    autoAlpha: 0,
-    duration: 0.16,
-    ease: "power2.in",
+    ...motion.shrink.to,
+    duration: motion.shrink.duration,
+    ease: motion.shrink.ease,
     overwrite: true,
     onComplete,
   });
 }
 
+// Keeps the open card beside its booth during a pan or zoom without cutting short its tween.
+function followPopup(booth) {
+  if (!popupTween || !popupTween.isActive()) {
+    placePopup(booth, { animate: false });
+    return;
+  }
+  const placed = measurePopup(booth);
+  gsap.set(popup, { x: placed.x, y: placed.y, transformOrigin: popupOrigin(placed.side) });
+}
+
 function placePopup(booth, { animate = true } = {}) {
+  const motion = auto ? POPUP_MOTION.screensaver : POPUP_MOTION.click;
   stopPopupTween();
   if (!animate) {
     const partner = partners[booth.dataset.booth];
@@ -433,10 +464,10 @@ function placePopup(booth, { animate = true } = {}) {
   }
   const visible = popup.classList.contains("is-open") && Number(gsap.getProperty(popup, "opacity")) > 0.05;
   if (!visible) {
-    growPopup(booth);
+    growPopup(booth, motion);
     return;
   }
-  shrinkPopup(() => growPopup(booth));
+  shrinkPopup(() => growPopup(booth, motion), motion);
 }
 
 function paintBooths(origin) {
@@ -453,6 +484,16 @@ function paintBooths(origin) {
     });
   const visible = floors[current];
   if (!visible) return;
+  if (auto) {
+    // Screensaver: no wave. Every booth that changes fades at once, slowly, so the
+    // blue/grey swap stays calm when it repeats every few seconds.
+    gsap.to(visible.fills, {
+      fill: (index, target) => desiredFill(target.closest(".booth")),
+      duration: reduce ? 0 : SCREENSAVER_FADE,
+      ease: "sine.inOut",
+    });
+    return;
+  }
   const ordered = origin ? byDistanceFrom(origin, visible.booths) : staggerOrder(visible.booths);
   gsap.to(fillsOf(ordered), {
     fill: (index, target) => desiredFill(target.closest(".booth")),
@@ -502,7 +543,7 @@ function selectBooth(booth) {
   });
 }
 
-function clearSelection({ restoreFocus = false, animate = true } = {}) {
+function clearSelection({ restoreFocus = false, animate = true, paint = true } = {}) {
   if (!selected) return;
   const booth = selected;
   const floor = floors[current];
@@ -512,7 +553,9 @@ function clearSelection({ restoreFocus = false, animate = true } = {}) {
     item.setAttribute("aria-pressed", "false");
   });
 
-  if (animate) paintBooths(booth);
+  if (!paint) {
+    /* The caller repaints the booths itself. */
+  } else if (animate) paintBooths(booth);
   else {
     [floors[1], floors[3]].filter(Boolean).forEach((item) => {
       item.fills.forEach((fill) => gsap.set(fill, { fill: desiredFill(fill.closest(".booth")) }));
@@ -521,7 +564,7 @@ function clearSelection({ restoreFocus = false, animate = true } = {}) {
   popup.classList.remove("is-open");
   popup.setAttribute("aria-hidden", "true");
   stopPopupTween();
-  shrinkPopup();
+  shrinkPopup(null, auto ? POPUP_MOTION.screensaver : POPUP_MOTION.click);
   syncList();
   announce("Selection cleared");
   emit("booth_clear", { partner: partners[booth.dataset.booth]?.name || "", booth: booth.dataset.booth });
@@ -532,7 +575,10 @@ function showFloor(floorId) {
   floorId = Number(floorId);
   if (!floors[floorId] || animating) return Promise.resolve();
   if (floorId === current) return Promise.resolve();
-  clearSelection({ animate: false });
+  // Screensaver: the outgoing floor fades out as it is (grey, last booth blue) and the incoming
+  // one arrives grey, since a booth is about to open. No flash of blue on either side.
+  const quiet = auto;
+  clearSelection({ animate: false, paint: !quiet });
   const outgoing = floors[current];
   const incoming = floors[floorId];
   current = floorId;
@@ -547,14 +593,15 @@ function showFloor(floorId) {
   gsap.set(outgoing.el, { autoAlpha: 1, y: 0 });
   gsap.set(outgoing.booths, { autoAlpha: 1, y: 0, clearProps: "transform,opacity,visibility" });
   gsap.set(incoming.el, { autoAlpha: 0, y: 0 });
-  resetFloor(outgoing);
-  resetFloor(incoming);
+  if (!quiet) resetFloor(outgoing);
+  resetFloor(incoming, quiet ? DIM : null);
   incoming.el.classList.remove("is-inactive");
   incoming.el.style.zIndex = "2";
   outgoing.el.style.zIndex = "1";
 
   return new Promise((resolve) => {
     function finishFloorChange() {
+      if (quiet) resetFloor(outgoing);
       gsap.set(outgoing.el, { autoAlpha: 0 });
       outgoing.el.classList.add("is-inactive");
       gsap.set(outgoing.el, { y: 0 });
@@ -570,6 +617,7 @@ function showFloor(floorId) {
       gsap.set(incoming.el, { autoAlpha: 1, y: 0 });
       gsap.set(incoming.booths, { autoAlpha: 1, y: 0 });
       outgoing.el.classList.add("is-inactive");
+      if (quiet) resetFloor(outgoing);
       resolve();
       return;
     }
@@ -715,35 +763,56 @@ function baseSize() {
   return { w: MAP_W * fit, h: MAP_H * fit, fit };
 }
 
-function canPan() {
+// Where the current floor's plan sits inside the world at scale 1. A floor narrower than the
+// stage is centred by its SVG (preserveAspectRatio meet), leaving white bands at the sides.
+function floorBox() {
   const base = baseSize();
-  return base.w * view.scale > stage.clientWidth + 1 || base.h * view.scale > stage.clientHeight + 1;
+  const floor = floors[current];
+  const fw = floor?.w || MAP_W;
+  const fh = floor?.h || MAP_H;
+  const k = Math.min(base.w / fw, base.h / fh);
+  return { k, x: (base.w - fw * k) / 2, y: (base.h - fh * k) / 2, w: fw * k, h: fh * k };
+}
+
+function canPan() {
+  const box = floorBox();
+  return box.w * view.scale > stage.clientWidth + 1 || box.h * view.scale > stage.clientHeight + 1;
+}
+
+// Pan limits follow the plan, not the world, so the white bands never scroll into view.
+// A plan smaller than the stage on one axis stays centred on that axis.
+function clampAxis(pos, size, offset, length, scale) {
+  const span = length * scale;
+  if (span <= size) return (size - span) / 2 - offset * scale;
+  return Math.min(-offset * scale, Math.max(size - (offset + length) * scale, pos));
 }
 
 function clampView() {
-  const width = stage.clientWidth;
-  const height = stage.clientHeight;
-  const base = baseSize();
+  const box = floorBox();
   view.scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, view.scale));
-  view.x = Math.min(0, Math.max(width - base.w * view.scale, view.x));
-  view.y = Math.min(0, Math.max(height - base.h * view.scale, view.y));
+  view.x = clampAxis(view.x, stage.clientWidth, box.x, box.w, view.scale);
+  view.y = clampAxis(view.y, stage.clientHeight, box.y, box.h, view.scale);
 }
 
 // Where scale 1 starts: centred on the Verifone booth when this floor has it, else the middle.
 function homeX() {
-  const base = baseSize();
+  const box = floorBox();
   const width = stage.clientWidth;
-  if (base.w <= width + 1) return 0;
-  let cx = MAP_W / 2;
+  let cx = (floors[current]?.w || MAP_W) / 2;
   const home = floors[current]?.el.querySelector(`rect[fill="${HOME_FILL}"]`);
   if (home) cx = parseFloat(home.getAttribute("x")) + parseFloat(home.getAttribute("width")) / 2;
-  return width / 2 - cx * base.fit;
+  return clampAxis(width / 2 - (box.x + cx * box.k), width, box.x, box.w, 1);
+}
+
+function homeY() {
+  const box = floorBox();
+  return clampAxis(0, stage.clientHeight, box.y, box.h, 1);
 }
 
 function syncZoomButtons() {
   zoomIn.disabled = view.scale >= MAX_SCALE - 0.001;
   zoomOut.disabled = view.scale <= MIN_SCALE + 0.001;
-  zoomFit.disabled = view.scale === 1 && Math.abs(view.x - homeX()) < 1 && view.y === 0;
+  zoomFit.disabled = view.scale === 1 && Math.abs(view.x - homeX()) < 1 && Math.abs(view.y - homeY()) < 1;
   stage.classList.toggle("is-zoomed", view.scale > 1);
 }
 
@@ -764,7 +833,7 @@ function applyView({ animate = false, duration = ZOOM_DURATION, ease = ZOOM_EASE
     force3D: false,
     overwrite: "auto",
     onUpdate() {
-      if (selected) placePopup(selected, { animate: false });
+      if (selected) followPopup(selected);
     },
   };
   if (animate && !prefersReducedMotion()) {
@@ -772,15 +841,15 @@ function applyView({ animate = false, duration = ZOOM_DURATION, ease = ZOOM_EASE
   } else {
     gsap.killTweensOf(world);
     gsap.set(world, vars);
-    if (selected) placePopup(selected, { animate: false });
+    if (selected) followPopup(selected);
   }
   syncZoomButtons();
 }
 
 function resetView(animate = false) {
-  view.x = homeX();
-  view.y = 0;
   view.scale = 1;
+  view.x = homeX();
+  view.y = homeY();
   applyView({ animate });
 }
 
@@ -1048,6 +1117,8 @@ function bind() {
 const SCREENSAVER_IDLE = 60000;
 const SCREENSAVER_DWELL = 5000;
 const SCREENSAVER_FIRST = 2000;
+// Seconds for the blue/grey crossfade while the screensaver runs: no wave, booths change together.
+const SCREENSAVER_FADE = 0.9;
 const screensaver = { on: false, timer: 0, idleTimer: 0, queue: [], nextFloor: null, onScreen: true, mouse: null };
 
 function shuffle(list) {
@@ -1088,7 +1159,11 @@ async function autoStep() {
       const change = showFloor(floorId);
       auto = false;
       await change;
-      if (!screensaver.on) return;
+      if (!screensaver.on) {
+        // The visitor took over mid-change: the new floor arrived grey, so bring its booths back.
+        paintBooths();
+        return;
+      }
     }
     auto = true;
     selectBooth(booth);

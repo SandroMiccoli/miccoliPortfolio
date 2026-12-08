@@ -41,9 +41,11 @@ When no one is using the map, it opens one partner after another. It goes throug
 
 Any click, tap, key press, scroll or mouse movement stops it, and the visitor takes over from where the map is. After 60 seconds without input it starts again: the search clears, the zoom resets, and the cycle starts over.
 
+While it runs, the booths do not ripple from blue to grey: the booths that change fade together, slowly, and a new floor arrives already grey, and the partner card fades in with a slight scale instead of popping out of the booth, so the cycle stays calm when it repeats. A visitor's own clicks keep the ripple and the pop. Both card motions are in `POPUP_MOTION` in `js/main.js`.
+
 It pauses while the tab is hidden or the map is out of view. Its selections do not send tracking events and are not read aloud by screen readers.
 
-The timings are at the top of the screensaver block in `js/main.js`: `SCREENSAVER_IDLE` (time without input before it starts again), `SCREENSAVER_DWELL` (time each partner stays open) and `SCREENSAVER_FIRST` (delay before the first partner opens).
+The timings are at the top of the screensaver block in `js/main.js`: `SCREENSAVER_IDLE` (time without input before it starts again), `SCREENSAVER_DWELL` (time each partner stays open), `SCREENSAVER_FIRST` (delay before the first partner opens) and `SCREENSAVER_FADE` (length of the blue/grey crossfade, in seconds).
 
 ## Tracking
 

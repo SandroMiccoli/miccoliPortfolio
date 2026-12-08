@@ -1,5 +1,14 @@
 /* Generated from the NRF27 partner tracker. logos live in assets/logos/ (paths are relative to assets/). href and category stay empty until those exist. */
 export const partners = {
+  "1455": {
+    "name": "BTM Global Consulting",
+    "booth": "1455",
+    "floor": 1,
+    "description": "A retail technology consulting relationship supporting the integration and deployment of Verifone payment technology within complex enterprise commerce environments.",
+    "category": null,
+    "logo": "logos/1455.png",
+    "href": null
+  },
   "1818": {
     "name": "TruRating",
     "booth": "1818",
@@ -27,24 +36,6 @@ export const partners = {
     "logo": "logos/2333.png",
     "href": null
   },
-  "2512": {
-    "name": "KiteString",
-    "booth": "2512",
-    "floor": 1,
-    "description": "A retail integration relationship supporting the connection of Verifone technology into complex enterprise merchant environments.",
-    "category": null,
-    "logo": "logos/2512.png",
-    "href": null
-  },
-  "2706": {
-    "name": "Priority Commerce",
-    "booth": "2706",
-    "floor": 1,
-    "description": "A payments relationship bringing payment services together with Verifone point-of-sale technology to support merchant acceptance needs.",
-    "category": null,
-    "logo": "logos/2706.png",
-    "href": null
-  },
   "3111": {
     "name": "TRG",
     "booth": "3111",
@@ -61,6 +52,15 @@ export const partners = {
     "description": "A retail technology integration bringing LOC point-of-sale software and Verifone payment technology together at checkout.",
     "category": null,
     "logo": "logos/3114.png",
+    "href": null
+  },
+  "3121": {
+    "name": "Partner Tech USA",
+    "booth": "3121",
+    "floor": 3,
+    "description": "A retail technology relationship combining Partner Tech’s point-of-sale hardware and solutions with Verifone payment technology for integrated checkout experiences.",
+    "category": null,
+    "logo": "logos/3121.svg",
     "href": null
   },
   "3129": {
@@ -90,15 +90,6 @@ export const partners = {
     "logo": "logos/3457.svg",
     "href": null
   },
-  "3522": {
-    "name": "Diebold Nixdorf",
-    "booth": "3522",
-    "floor": 3,
-    "description": "A retail technology relationship bringing point-of-sale infrastructure and Verifone payment technology together within enterprise store environments.",
-    "category": null,
-    "logo": "logos/3522.svg",
-    "href": null
-  },
   "3565": {
     "name": "Level 10",
     "booth": "3565",
@@ -126,6 +117,15 @@ export const partners = {
     "logo": "logos/3765.svg",
     "href": null
   },
+  "4070": {
+    "name": "Bluefin",
+    "booth": "4070",
+    "floor": 3,
+    "description": "A payment security relationship combining Bluefin’s payment and data security capabilities with Verifone technology to help merchants protect payment interactions.",
+    "category": null,
+    "logo": "logos/4070.png",
+    "href": null
+  },
   "4157": {
     "name": "Bank of America",
     "booth": "4157",
@@ -133,6 +133,24 @@ export const partners = {
     "description": "A payment technology relationship connecting Verifone devices with acquiring and financial services to support secure in-person payments for merchants.",
     "category": null,
     "logo": "logos/4157.svg",
+    "href": null
+  },
+  "4239": {
+    "name": "Blue Yonder",
+    "booth": "4239",
+    "floor": 3,
+    "description": "A retail technology relationship connecting Blue Yonder’s supply chain and commerce solutions with Verifone payment technology to support connected experiences across enterprise retail environments.",
+    "category": null,
+    "logo": "logos/4239.png",
+    "href": null
+  },
+  "4365": {
+    "name": "LS Retail",
+    "booth": "4365",
+    "floor": 3,
+    "description": "A retail technology relationship connecting LS Retail’s commerce and point-of-sale solutions with Verifone payment technology to support integrated in-store experiences.",
+    "category": null,
+    "logo": "logos/4365.svg",
     "href": null
   },
   "4621": {
@@ -180,6 +198,33 @@ export const partners = {
     "logo": "logos/4875.png",
     "href": null
   },
+  "4956": {
+    "name": "KIOSK Information Systems",
+    "booth": "4956",
+    "floor": 3,
+    "description": "A self-service technology relationship bringing Verifone payment capabilities into kiosk and unattended commerce solutions for a range of merchant environments.",
+    "category": null,
+    "logo": "logos/4956.svg",
+    "href": null
+  },
+  "5007": {
+    "name": "Lenovo",
+    "booth": "5007 / 5014",
+    "floor": 3,
+    "description": "A technology relationship bringing Verifone payment capabilities alongside Lenovo’s retail technology portfolio to support flexible in-store commerce solutions.",
+    "category": null,
+    "logo": "logos/5007.svg",
+    "href": null
+  },
+  "5081": {
+    "name": "Touch Dynamic",
+    "booth": "5081",
+    "floor": 3,
+    "description": "A retail technology relationship bringing Verifone payment capabilities together with Touch Dynamic’s point-of-sale hardware to support integrated merchant deployments.",
+    "category": null,
+    "logo": "logos/5081.png",
+    "href": null
+  },
   "5125": {
     "name": "Direct Source",
     "booth": "5125",
@@ -189,15 +234,6 @@ export const partners = {
     "logo": "logos/5125.svg",
     "href": null
   },
-  "5157": {
-    "name": "KWI",
-    "booth": "5157",
-    "floor": 3,
-    "description": "An integrated retail relationship connecting KWI point-of-sale and commerce software with Verifone payment technology for specialty retailers.",
-    "category": null,
-    "logo": "logos/5157.svg",
-    "href": null
-  },
   "5257": {
     "name": "PayPal",
     "booth": "5257",
@@ -205,6 +241,15 @@ export const partners = {
     "description": "An omnichannel partnership bringing PayPal’s digital payment capabilities into physical commerce through Verifone payment technology.",
     "category": null,
     "logo": "logos/5257.svg",
+    "href": null
+  },
+  "5427": {
+    "name": "HP",
+    "booth": "5427",
+    "floor": 3,
+    "description": "A retail technology relationship bringing HP point-of-sale solutions together with Verifone payment technology for connected store experiences.",
+    "category": null,
+    "logo": "logos/5427.svg",
     "href": null
   },
   "5438": {
@@ -253,10 +298,10 @@ export const partners = {
     "href": null
   },
   "5857": {
-    "name": "Chase",
+    "name": "J.P. Morgan",
     "booth": "5857",
     "floor": 3,
-    "description": "A certified payment relationship connecting Verifone devices with Chase-supported acquiring and processing environments.",
+    "description": "A payments relationship connecting J.P. Morgan’s acquiring and merchant services capabilities with Verifone payment technology to support secure, integrated in-person commerce for enterprise merchants.",
     "category": null,
     "logo": "logos/5857.svg",
     "href": null
@@ -279,15 +324,6 @@ export const partners = {
     "logo": "logos/6002.svg",
     "href": null
   },
-  "6012": {
-    "name": "Fujitsu",
-    "booth": "6012",
-    "floor": 3,
-    "description": "A retail technology relationship connecting point-of-sale infrastructure with Verifone payment solutions for integrated store and checkout experiences.",
-    "category": null,
-    "logo": "logos/6012.svg",
-    "href": null
-  },
   "6049": {
     "name": "Fiserv",
     "booth": "6049",
@@ -304,6 +340,15 @@ export const partners = {
     "description": "A payments integration combining Aurus’ payment platform with Verifone devices to support connected payment experiences for enterprise retailers.",
     "category": null,
     "logo": "logos/6065.png",
+    "href": null
+  },
+  "6221": {
+    "name": "UTC RETAIL",
+    "booth": "6221",
+    "floor": 3,
+    "description": "A retail technology relationship connecting UTC RETAIL’s point-of-sale solutions with Verifone payment technology to support integrated in-store commerce experiences.",
+    "category": null,
+    "logo": "logos/6221.png",
     "href": null
   },
   "6365": {
@@ -349,6 +394,24 @@ export const partners = {
     "description": "A retail technology relationship connecting commerce software with Verifone payment technology to support integrated in-store experiences.",
     "category": null,
     "logo": "logos/6757.png",
+    "href": null
+  },
+  "6843": {
+    "name": "Epicor",
+    "booth": "6843",
+    "floor": 3,
+    "description": "A commerce technology relationship connecting Epicor’s retail and business software ecosystem with Verifone payment technology to support integrated merchant experiences.",
+    "category": null,
+    "logo": "logos/6843.svg",
+    "href": null
+  },
+  "6846": {
+    "name": "Odoo",
+    "booth": "6846",
+    "floor": 3,
+    "description": "A commerce technology relationship connecting Odoo’s business and point-of-sale platform with Verifone payment technology to support integrated merchant experiences.",
+    "category": null,
+    "logo": "logos/6846.svg",
     "href": null
   }
 };
