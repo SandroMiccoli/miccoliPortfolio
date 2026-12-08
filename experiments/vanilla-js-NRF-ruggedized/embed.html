@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Embed test — Victa Mobile Ruggedized</title>
+  <link rel="stylesheet" href="css/ruggedized.css">
+  <style>
+    /* Stand-in for a host product page, to check the module inside a layout. */
+    body { margin: 0; font-family: Georgia, serif; background: #f4f2ee; color: #222; }
+    .host { max-width: 1200px; margin: 0 auto; padding: 48px 24px; }
+    .host p { max-width: 640px; line-height: 1.6; }
+    .host .module { margin: 48px 0; border-radius: 16px; overflow: hidden; }
+  </style>
+</head>
+<body>
+  <main class="host">
+    <h1>Host product page</h1>
+    <p>Placeholder copy from the product page. The module below is the same component as index.html, without <code>data-vrg-mode="fullscreen"</code>, so it takes the width of its container and keeps a 16:9 ratio (3:4 below 720px).</p>
+    <div class="module">
+      <div data-vrg></div>
+    </div>
+    <p>More product page copy below the module, to check scrolling and that the loops pause when the module leaves the screen.</p>
+    <div style="height: 120vh"></div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/ruggedized.js"></script>
+</body>
+</html>

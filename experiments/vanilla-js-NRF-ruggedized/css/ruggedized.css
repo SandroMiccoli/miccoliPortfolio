@@ -1,0 +1,628 @@
+/*
+ * Victa Mobile Ruggedized — every rule is scoped under .vrg.
+ *
+ * Size: in a page, the module is 16:9 (3:4 when narrower than 720px).
+ * Add data-vrg-mode="fullscreen" to fill the viewport instead.
+ */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+.vrg {
+  --vrg-green: #6effd2;
+  --vrg-ink: #0b1210;
+  --vrg-white: #fff;
+  --vrg-muted: rgba(255, 255, 255, 0.62);
+  --vrg-card: rgba(18, 20, 22, 0.62);
+  --vrg-font: "Inter", Arial, system-ui, sans-serif;
+  --vrg-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --vrg-xfade: 1500ms;
+  --vrg-envfade: 700ms;
+  --vrg-releasefade: 450ms;
+
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  width: 100%;
+  font-family: var(--vrg-font);
+  color: var(--vrg-white);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.vrg *,
+.vrg *::before,
+.vrg *::after {
+  box-sizing: border-box;
+}
+
+.vrg__stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 420px;
+  overflow: hidden;
+  background: #050607;
+  isolation: isolate;
+}
+
+.vrg[data-vrg-mode="fullscreen"] {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.vrg[data-vrg-mode="fullscreen"] .vrg__stage {
+  aspect-ratio: auto;
+  height: 100%;
+  min-height: 0;
+}
+
+/* ---------- Video layers ---------- */
+
+.vrg__media,
+.vrg__env,
+.vrg__video,
+.vrg__shade {
+  position: absolute;
+  inset: 0;
+}
+
+.vrg__media {
+  z-index: 0; /* keeps the per-environment z-index inside the media layer */
+}
+
+.vrg__env {
+  opacity: 0;
+  transition: opacity var(--vrg-envfade) var(--vrg-ease);
+}
+
+.vrg__env.is-active {
+  opacity: 1;
+}
+
+.vrg__env.is-instant {
+  transition: none;
+}
+
+.vrg__video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+  pointer-events: none;
+}
+
+.vrg__video--extreme {
+  opacity: 0;
+  transition: opacity var(--vrg-xfade) ease-in-out;
+}
+
+.vrg__video--extreme.is-on {
+  opacity: 1;
+}
+
+.vrg__shade {
+  pointer-events: none;
+  background:
+    linear-gradient(to top, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.35) 18%, rgba(0, 0, 0, 0) 34%),
+    linear-gradient(to right, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0) 38%);
+  transition: opacity 600ms var(--vrg-ease);
+}
+
+/* ---------- Shared transitions ---------- */
+
+.vrg__intro,
+.vrg__count,
+.vrg__stats,
+.vrg__card,
+.vrg__hint {
+  transition: opacity 500ms var(--vrg-ease), transform 500ms var(--vrg-ease);
+}
+
+/* ---------- Intro ---------- */
+
+.vrg__intro {
+  position: absolute;
+  left: 3.4cqw;
+  top: 50%;
+  transform: translateY(-62%);
+  width: min(31cqw, 460px);
+  pointer-events: none;
+}
+
+.vrg__title {
+  margin: 0 0 0.9rem;
+  font-size: clamp(28px, 3.35cqw, 56px);
+  line-height: 1.04;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.vrg__lede {
+  margin: 0;
+  font-size: clamp(14px, 1.25cqw, 19px);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.vrg__stage:not([data-phase="idle"]) .vrg__intro {
+  opacity: 0;
+  transform: translateY(-58%);
+}
+
+/* ---------- Countdown ---------- */
+
+.vrg__count {
+  position: absolute;
+  top: 6.5%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.vrg__count-label {
+  margin: 0 0 0.2em;
+  font-size: clamp(12px, 1cqw, 15px);
+  color: rgba(255, 255, 255, 0.85);
+  transition: opacity 300ms var(--vrg-ease);
+}
+
+.vrg__count-num {
+  margin: 0;
+  font-size: clamp(56px, 6.2cqw, 104px);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.vrg__stage[data-phase="holding"] .vrg__count {
+  opacity: 1;
+}
+
+/* Released early or approved: the timer fades away. */
+.vrg__stage:not([data-phase="holding"]) .vrg__count {
+  transition-duration: 300ms;
+}
+
+/* ---------- Live stats ---------- */
+
+.vrg__stats {
+  position: absolute;
+  left: 3.4cqw;
+  top: 50%;
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content auto;
+  column-gap: 2em;
+  row-gap: 0.9em;
+  align-items: baseline;
+  font-size: clamp(11px, 1cqw, 15px);
+  opacity: 0;
+  transform: translate(-8px, -50%);
+  pointer-events: none;
+}
+
+.vrg__stat {
+  display: contents;
+}
+
+.vrg__stat dt {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.86em;
+  color: var(--vrg-muted);
+}
+
+.vrg__stat dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.vrg__status::before {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: var(--vrg-white);
+  vertical-align: -0.05em;
+}
+
+.vrg__stage:not([data-phase="holding"]) .vrg__stats {
+  transition-duration: 200ms;
+}
+
+.vrg__stage[data-phase="holding"] .vrg__stats {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* ---------- Cards ---------- */
+
+/* Flex layout instead of percentage transforms: the cards land on whole
+   pixels, so the text stays crisp. */
+.vrg__cards {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4cqw 3.4cqw 0;
+  pointer-events: none;
+}
+
+.vrg__card {
+  border-radius: clamp(14px, 1.4cqw, 22px);
+  background: var(--vrg-card);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  opacity: 0;
+}
+
+.vrg__card--approved {
+  width: min(23cqw, 360px);
+  min-width: 250px;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 1.4cqw, 22px);
+  padding: clamp(16px, 1.8cqw, 28px) clamp(18px, 2.2cqw, 34px) clamp(16px, 1.8cqw, 28px) clamp(18px, 2.4cqw, 36px);
+  border: 1.5px solid var(--vrg-green);
+  transform: translateX(-16px);
+}
+
+.vrg__card-icon,
+.vrg__card--approved svg {
+  flex: none;
+  display: block;
+  width: clamp(30px, 2.6cqw, 42px);
+  height: auto;
+  fill: var(--vrg-green);
+}
+
+.vrg__card-title {
+  margin: 0 0 0.2em;
+  font-size: clamp(17px, 1.55cqw, 24px);
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.vrg__card-text {
+  margin: 0;
+  font-size: clamp(12px, 0.92cqw, 14px);
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--vrg-muted);
+}
+
+.vrg__card--spec {
+  width: min(24cqw, 380px);
+  min-width: 250px;
+  padding: clamp(16px, 2.2cqw, 32px);
+  transform: translateX(16px);
+}
+
+.vrg__eyebrow {
+  margin: 0 0 0.5em;
+  font-size: clamp(11px, 0.92cqw, 14px);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--vrg-muted);
+}
+
+.vrg__spec-title {
+  margin: 0 0 0.6em;
+  font-size: clamp(22px, 2.1cqw, 32px);
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.vrg__stage[data-phase="approved"] .vrg__card {
+  opacity: 1;
+  transform: none;
+  transition-delay: 150ms;
+}
+
+.vrg__stage[data-phase="approved"] .vrg__card--spec {
+  transition-delay: 450ms;
+}
+
+/* ---------- Controls ---------- */
+
+.vrg__controls {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 5.8%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 1.1cqw, 16px);
+}
+
+.vrg__hint {
+  margin: 0;
+  min-height: 1.4em;
+  font-size: clamp(13px, 1.05cqw, 16px);
+  color: rgba(255, 255, 255, 0.92);
+  text-align: center;
+}
+
+.vrg__stage[data-phase="holding"] .vrg__hint,
+.vrg__stage[data-phase="approved"] .vrg__hint {
+  opacity: 0;
+}
+
+.vrg__buttons {
+  display: flex;
+  gap: clamp(8px, 0.9cqw, 14px);
+}
+
+.vrg__btn {
+  /* Gradient edge of the fill and of the dark text, FADE wide. At p = 1
+     the solid part reaches the right edge. */
+  --vrg-fade: 55%;
+  --vrg-solid: calc(var(--vrg-p, 0) * (100% + var(--vrg-fade)) - var(--vrg-fade));
+  --vrg-mid: calc(var(--vrg-p, 0) * (100% + var(--vrg-fade)) - var(--vrg-fade) * 0.55);
+  --vrg-edge: calc(var(--vrg-p, 0) * (100% + var(--vrg-fade)));
+
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  height: clamp(40px, 3.3cqw, 54px);
+  border: 1.5px solid var(--vrg-white);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--vrg-white);
+  font: inherit;
+  font-size: clamp(13px, 1.1cqw, 17px);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: border-color 250ms var(--vrg-ease), background-color 250ms var(--vrg-ease),
+    transform 200ms var(--vrg-ease);
+}
+
+.vrg__btn:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.vrg__btn:focus-visible {
+  outline: 2px solid var(--vrg-green);
+  outline-offset: 3px;
+}
+
+.vrg__btn:active,
+.vrg__btn.is-holding {
+  transform: scale(0.97);
+}
+
+.vrg__btn-fill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg,
+    var(--vrg-green) 0%,
+    var(--vrg-green) var(--vrg-solid),
+    rgba(110, 255, 210, 0.45) var(--vrg-mid),
+    rgba(110, 255, 210, 0) var(--vrg-edge));
+  opacity: 0;
+}
+
+/* Icon + label. The white copy is in the flow and sizes the button; the
+   dark copy sits exactly on top of it. */
+.vrg__btn-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  width: 100%;
+  padding: 0 clamp(18px, 1.9cqw, 30px) 0 clamp(16px, 1.6cqw, 26px);
+}
+
+.vrg__btn-content--ink {
+  position: absolute;
+  inset: 0;
+  color: var(--vrg-ink);
+  opacity: 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 var(--vrg-solid),
+    rgba(0, 0, 0, 0.45) var(--vrg-mid), transparent var(--vrg-edge));
+  mask-image: linear-gradient(90deg, #000 0%, #000 var(--vrg-solid),
+    rgba(0, 0, 0, 0.45) var(--vrg-mid), transparent var(--vrg-edge));
+}
+
+.vrg__btn.is-holding .vrg__btn-fill,
+.vrg__btn.is-holding .vrg__btn-content--ink,
+.vrg__btn.is-done .vrg__btn-fill,
+.vrg__btn.is-done .vrg__btn-content--ink {
+  opacity: 1;
+}
+
+/* The white copy fades out where the dark one comes in (no light halo). */
+.vrg__btn.is-holding .vrg__btn-content:not(.vrg__btn-content--ink) {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent var(--vrg-solid),
+    rgba(0, 0, 0, 0.55) var(--vrg-mid), #000 var(--vrg-edge));
+  mask-image: linear-gradient(90deg, transparent 0%, transparent var(--vrg-solid),
+    rgba(0, 0, 0, 0.55) var(--vrg-mid), #000 var(--vrg-edge));
+}
+
+.vrg__btn.is-done .vrg__btn-fill {
+  background: var(--vrg-green);
+}
+
+.vrg__btn.is-done .vrg__btn-content--ink {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.vrg__btn.is-done .vrg__btn-content:not(.vrg__btn-content--ink) {
+  opacity: 0;
+}
+
+.vrg__btn.is-releasing .vrg__btn-fill,
+.vrg__btn.is-releasing .vrg__btn-content--ink {
+  opacity: 0;
+  transition: opacity var(--vrg-releasefade) var(--vrg-ease);
+}
+
+.vrg__btn-icon {
+  flex: none;
+  width: 1.3em;
+  height: 1.3em;
+  background: currentColor;
+  -webkit-mask: var(--vrg-icon) center / contain no-repeat;
+  mask: var(--vrg-icon) center / contain no-repeat;
+}
+
+.vrg__btn.is-done {
+  border-color: var(--vrg-green);
+  transform: none;
+}
+
+.vrg__track {
+  position: relative;
+  width: min(100%, 560px);
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+
+.vrg__track-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--vrg-green);
+  transform-origin: left center;
+  transform: scaleX(var(--vrg-p, 0));
+}
+
+.vrg__track-fill.is-releasing {
+  opacity: 0;
+  transition: opacity var(--vrg-releasefade) var(--vrg-ease);
+}
+
+/* ---------- Narrow (phones, narrow embeds) ---------- */
+
+@container (max-width: 720px) {
+  .vrg__stage {
+    aspect-ratio: 3 / 4;
+    min-height: 520px;
+  }
+
+  .vrg__shade {
+    background:
+      linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.4) 30%, rgba(0, 0, 0, 0) 48%),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 30%);
+  }
+
+  .vrg__intro {
+    top: 22px;
+    left: 20px;
+    right: 20px;
+    width: auto;
+    transform: none;
+  }
+
+  .vrg__stage:not([data-phase="idle"]) .vrg__intro {
+    transform: translateY(-6px);
+  }
+
+  .vrg__title {
+    font-size: clamp(26px, 7.5cqw, 40px);
+    margin-bottom: 0.5rem;
+  }
+
+  .vrg__lede {
+    font-size: 14px;
+    max-width: 30em;
+  }
+
+  .vrg__count {
+    top: 22px;
+  }
+
+  .vrg__count-num {
+    font-size: clamp(52px, 15cqw, 80px);
+  }
+
+  .vrg__stats {
+    left: 20px;
+    top: 128px;
+    transform: translate(0, 8px);
+    font-size: 12px;
+  }
+
+  .vrg__stage[data-phase="holding"] .vrg__stats {
+    transform: none;
+  }
+
+  .vrg__cards {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 124px 16px 168px;
+  }
+
+  .vrg__card {
+    width: auto;
+    min-width: 0;
+    transform: translateY(10px);
+  }
+
+  .vrg__card--approved {
+    padding: 14px 18px 14px 20px;
+  }
+
+  .vrg__card--spec {
+    padding: 14px 18px;
+  }
+
+  .vrg__spec-title {
+    font-size: 20px;
+    margin-bottom: 0.35em;
+  }
+
+  .vrg__eyebrow {
+    margin-bottom: 0.3em;
+  }
+
+  .vrg__controls {
+    bottom: 18px;
+  }
+
+  .vrg__buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .vrg__btn {
+    height: 46px;
+    font-size: 14px;
+  }
+
+  .vrg__btn-content {
+    padding: 0 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vrg__intro,
+  .vrg__count,
+  .vrg__stats,
+  .vrg__card,
+  .vrg__hint {
+    transition-duration: 1ms;
+  }
+}
