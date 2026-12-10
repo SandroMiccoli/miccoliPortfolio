@@ -1119,7 +1119,7 @@ const SCREENSAVER_DWELL = 5000;
 const SCREENSAVER_FIRST = 2000;
 // Seconds for the blue/grey crossfade while the screensaver runs: no wave, booths change together.
 const SCREENSAVER_FADE = 0.9;
-const screensaver = { on: false, timer: 0, idleTimer: 0, queue: [], nextFloor: null, onScreen: true, mouse: null };
+const screensaver = { on: false, timer: 0, idleTimer: 0, queue: [], nextFloor: null, onScreen: true };
 
 function shuffle(list) {
   const out = [...list];
@@ -1200,21 +1200,15 @@ function stopScreensaver() {
   root.classList.remove("is-screensaver");
 }
 
-function onActivity(event) {
-  if (event.type === "pointermove") {
-    // Content moving under a still cursor can fire moves; only count a real change of position.
-    if (event.pointerType !== "mouse") return;
-    const last = screensaver.mouse;
-    screensaver.mouse = { x: event.clientX, y: event.clientY };
-    if (!last || (last.x === event.clientX && last.y === event.clientY)) return;
-  }
+// Only deliberate input counts: click, tap, scroll and keys. Moving the mouse alone does not.
+function onActivity() {
   if (screensaver.on) stopScreensaver();
   window.clearTimeout(screensaver.idleTimer);
   screensaver.idleTimer = window.setTimeout(startScreensaver, SCREENSAVER_IDLE);
 }
 
 function bindScreensaver() {
-  for (const type of ["pointerdown", "pointermove", "wheel", "keydown", "touchstart"]) {
+  for (const type of ["pointerdown", "wheel", "keydown", "touchstart"]) {
     window.addEventListener(type, onActivity, { capture: true, passive: true });
   }
   // In an iframe this watches the host page's viewport, so a map scrolled out of sight pauses.

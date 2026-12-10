@@ -39,7 +39,7 @@ Use this only on a page that exists for the map, not as a block inside a layout 
 
 When no one is using the map, it opens one partner after another. It goes through one floor in random order, then the other floor. It starts as soon as the map loads.
 
-Any click, tap, key press, scroll or mouse movement stops it, and the visitor takes over from where the map is. After 60 seconds without input it starts again: the search clears, the zoom resets, and the cycle starts over.
+Any click, tap, key press or scroll stops it (moving the mouse alone does not), and the visitor takes over from where the map is. After 60 seconds without input it starts again: the search clears, the zoom resets, and the cycle starts over.
 
 While it runs, the booths do not ripple from blue to grey: the booths that change fade together, slowly, and a new floor arrives already grey, and the partner card fades in with a slight scale instead of popping out of the booth, so the cycle stays calm when it repeats. A visitor's own clicks keep the ripple and the pop. Both card motions are in `POPUP_MOTION` in `js/main.js`.
 

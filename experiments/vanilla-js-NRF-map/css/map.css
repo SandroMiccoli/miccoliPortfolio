@@ -283,14 +283,12 @@ body {
   aspect-ratio: 1839 / 792;
   touch-action: none;
   border-radius: 1.25rem;
-  outline: 1px solid transparent;
+  outline: 1px solid var(--nrf-blue);
   outline-offset: 0;
-  transition: outline-color 0.6s ease;
 }
 
 .nrf-stage.is-zoomed {
   cursor: grab;
-  outline-color: var(--nrf-blue);
 }
 
 .nrf-stage.is-panning,
