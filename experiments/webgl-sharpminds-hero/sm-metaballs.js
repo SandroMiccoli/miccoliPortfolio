@@ -1,5 +1,5 @@
 /*!
- * Sharp Minds — metaball portrait carousel  v1.3.0
+ * Sharp Minds — metaball portrait carousel  v1.4.0
  * Real-time WebGL recreation of the homepage hero. No dependencies, one file.
  *
  *   const hero = SharpMindsMetaballs.mount('#hero-blobs', {
@@ -17,6 +17,8 @@
     hold: 2.4,            // s — rest in the connected state
     move: 2.2,            // s — glide to the next slot
     speed: 1,             // global multiplier: 2 = twice as fast, 0.5 = half speed
+    fadeIn: 0.6,          // s — fade-in once the first portrait is ready (0 = none)
+    readyTimeout: 4,      // s — start anyway if the first portrait hasn't loaded by then
 
     // ── Look ──────────────────────────────────────────────────────────────
     join: 46,             // neck reach in view units; lower = thinner necks, separate sooner
@@ -77,7 +79,7 @@
   // snap to the pixel grid the way a composited <img> does when it stops.
   var FRAG = function (n) {
     return 'precision highp float;' +
-      'uniform vec3 uC[' + n + '];uniform vec3 uCol[' + n + '];uniform float uPx,uK,uH,uAA;uniform vec2 uOff;' +
+      'uniform vec3 uC[' + n + '];uniform vec3 uCol[' + n + '];uniform float uPx,uK,uH,uAA,uFade;uniform vec2 uOff;' +
       'uniform sampler2D uT0,uT1;uniform vec4 uP0,uP1;' +
       'vec4 portrait(vec4 o,sampler2D t,vec4 P,vec2 p){' +
       ' if(P.w<=0.)return o;' +
@@ -101,7 +103,7 @@
       ' float a=1.-smoothstep(-.5*uAA,.5*uAA,px);' +
       ' vec4 o=vec4((ws>0.?acc/ws:vec3(0.))*a,a);' +        // premultiplied, transparent background
       ' o=portrait(o,uT0,uP0,p);o=portrait(o,uT1,uP1,p);' +
-      ' gl_FragColor=o;' +
+      ' gl_FragColor=o*uFade;' +
       '}';
   };
 
@@ -122,6 +124,7 @@
         img.setAttribute('data-sm-person', '');
         if (p.ring) img.setAttribute('data-ring', p.ring);
         img.alt = p.alt || '';
+        img.hidden = true;
         img.decoding = 'async';
         if (p.crossOrigin) img.crossOrigin = p.crossOrigin;
         img.src = p.src;
@@ -139,8 +142,11 @@
     this.C = new Float32Array(this.n * 3);
     this.COL = new Float32Array(this.n * 3);
     this.clock = 0; this.last = 0; this.raf = 0;
+    // Nothing shows until the first portrait is ready, then everything fades in together.
+    this.started = false; this.fade = 0; this.born = 0;
     var reduce = o.respectReducedMotion && global.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.playing = !reduce; this.visible = true;
+    if (!this.playing || !(o.fadeIn > 0)) { this.started = true; this.fade = 1; }
     this._build();
   }
 
@@ -158,6 +164,10 @@
     root.insertBefore(this.cv, root.firstChild);
     this.tex = [];
     this._onload = this.people.map(function (el, i) {
+      // Portraits are never shown as plain images (they are drawn in the shader).
+      // Mark them `hidden` in the markup too, so they can't flash before this script runs.
+      el.hidden = true;
+      if (el.loading === 'lazy') el.loading = 'eager';   // hidden + lazy would never load
       el.style.opacity = 0;
       var f = function () { if (self.gl) { self._upload(i); self._render(); } };
       el.addEventListener('load', f);
@@ -193,7 +203,7 @@
         var loc = gl.getAttribLocation(pr, 'p');
         gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
         this.u = {};
-        ['uC', 'uCol', 'uPx', 'uK', 'uH', 'uAA', 'uOff', 'uT0', 'uT1', 'uP0', 'uP1'].forEach(function (n) { this.u[n] = gl.getUniformLocation(pr, n); }, this);
+        ['uC', 'uCol', 'uPx', 'uK', 'uH', 'uAA', 'uOff', 'uT0', 'uT1', 'uP0', 'uP1', 'uFade'].forEach(function (n) { this.u[n] = gl.getUniformLocation(pr, n); }, this);
         gl.uniform1i(this.u.uT0, 0); gl.uniform1i(this.u.uT1, 1);
         this.blank = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, this.blank);
@@ -250,8 +260,24 @@
   Carousel.prototype._step = function (now) {
     var dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0;
     this.last = now;
+    if (!this.started) {
+      if (!this.born) this.born = now;
+      if (this._ready() || now - this.born > this.o.readyTimeout * 1000) this.started = true;
+      else return;                                   // hold the clock until there is something to show
+    }
+    if (this.fade < 1) this.fade = Math.min(1, this.fade + dt / this.o.fadeIn);
     if (this.playing) this.clock += dt * Math.max(0, this.o.speed);
   };
+
+  // The portraits visible in the current frame have loaded (or failed) and been uploaded.
+  Carousel.prototype._ready = function () {
+    var self = this;
+    return (this.visibleNow || []).every(function (i) {
+      var img = self.people[i];
+      return !!img.getAttribute('src') && img.complete && (!self.gl || self.tex[i] !== undefined || !img.naturalWidth);
+    });
+  };
+
 
   Carousel.prototype._render = function () {
     var o = this.o, cx = o.view[0] / 2, cy = o.view[1] / 2, P = this.people.length || 1;
@@ -280,14 +306,17 @@
 
     // portraits: in the shader when their texture is ready, else the <img> as a fallback
     var s = this.scale, ox = this.ox, oy = this.oy, tex = this.gl ? this.tex : [], gp = [];
+    var F = this.fade * this.fade * (3 - 2 * this.fade);     // eased fade-in
+    this.visibleNow = Object.keys(shown).map(Number);
     this.people.forEach(function (el, i) {
       var v = shown[i];
       if (v && tex[i]) gp.push({ t: tex[i], v: v });          // drawn in the shader
-      if (!v || tex[i]) { if (el.style.opacity !== '0') el.style.opacity = 0; return; }
+      if (!v || tex[i] || !el.complete || !el.naturalWidth) { if (!el.hidden) el.hidden = true; return; }
+      if (el.hidden) el.hidden = false;                        // fallback: show the <img> itself
       var d = v.r * 2 * s;
       el.style.width = el.style.height = d.toFixed(2) + 'px';
       el.style.transform = 'translate3d(' + (ox + (v.x - v.r) * s).toFixed(2) + 'px,' + (oy + (cy - v.r) * s).toFixed(2) + 'px,0)';
-      el.style.opacity = v.op.toFixed(3);
+      el.style.opacity = (v.op * F).toFixed(3);
     });
 
     if (this.gl) {
@@ -295,7 +324,7 @@
       gl.uniform3fv(u.uC, this.C); gl.uniform3fv(u.uCol, this.COL);
       gl.uniform1f(u.uPx, 1 / (this.scale * this.dpr)); gl.uniform1f(u.uK, o.join);
       gl.uniform2f(u.uOff, this.ox * this.dpr, this.oy * this.dpr);
-      gl.uniform1f(u.uH, this.cv.height); gl.uniform1f(u.uAA, o.aa);
+      gl.uniform1f(u.uH, this.cv.height); gl.uniform1f(u.uAA, o.aa); gl.uniform1f(u.uFade, F);
       for (var t = 0; t < 2; t++) {
         var q = gp[t];
         gl.activeTexture(gl.TEXTURE0 + t);
@@ -307,7 +336,7 @@
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     } else if (this.ctx2d) {
       var g = this.ctx2d, k2 = this.scale * this.dpr;
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height); g.globalAlpha = F;
       g.setTransform(k2, 0, 0, k2, this.ox * this.dpr, this.oy * this.dpr);
       for (var m = 0; m < this.n; m++) {
         var col = this.COL;

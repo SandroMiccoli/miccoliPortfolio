@@ -76,7 +76,13 @@ Photos from another domain (a CMS or CDN) need CORS to become textures: the serv
 
 Portraits should be square and face-centred, at least 500 × 500. The centre portrait renders about 230 px wide on a 1440 px screen, so 2× covers retina. They are cropped to a circle with `object-fit: cover`.
 
-`people` URLs resolve against the page, like any `<img src>`. Portraits already inside the element as `<img data-sm-person data-ring="…">` are used too, so `mount('#hero-blobs', { hold: 3 })` works on markup the CMS wrote. The demo does it that way.
+`people` URLs resolve against the page, like any `<img src>`. Portraits already inside the element as `<img data-sm-person data-ring="…" hidden>` are used too, so `mount('#hero-blobs', { hold: 3 })` works on markup the CMS wrote. The demo does it that way.
+
+### Loading: no flash, then a fade-in
+
+Put `hidden` on every portrait `<img>` in the markup. The script and its stylesheet arrive after the HTML, so without it the browser paints the photos at full size for a moment before the animation takes over. A `hidden` image still downloads; it just never paints. Do not combine it with `loading="lazy"`: a hidden lazy image never loads. The script switches such images to eager loading, but only once it runs.
+
+The animation itself stays invisible until the portrait in the centre has loaded and is ready to draw. Then the whole row fades in over `fadeIn` seconds (default `0.6`) and the timeline starts from the first rest pose. If that photo has not arrived after `readyTimeout` seconds (default `4`), it starts anyway and the portrait appears when it lands.
 
 Mounting again into the same element destroys the previous one first.
 
@@ -86,12 +92,12 @@ If the CMS writes the images into the page, put them inside the element and mark
 
 ```html
 <div data-sm-metaballs data-hold="2.4" data-move="2.2" data-speed="1">
-  <img data-sm-person data-ring="#bfe3c7" src="/img/ana.jpg" alt="Ana">
-  <img data-sm-person data-ring="#c3c7ee" src="/img/rahul.jpg" alt="Rahul">
+  <img data-sm-person data-ring="#bfe3c7" src="/img/ana.jpg" alt="Ana" hidden>
+  <img data-sm-person data-ring="#c3c7ee" src="/img/rahul.jpg" alt="Rahul" hidden>
 </div>
 ```
 
-`data-hold`, `data-move`, `data-speed`, `data-join` and `data-color` set the matching options. In Webflow this is a Collection List with the image as `data-sm-person` and the ring colour bound to `data-ring`, plus the script in the page footer.
+`data-hold`, `data-move`, `data-speed`, `data-join` and `data-color` set the matching options. In Webflow this is a Collection List with the image as `data-sm-person`, a `hidden` attribute (custom attribute `hidden`, empty value) and the ring colour bound to `data-ring`, plus the script in the page footer.
 
 ## Timing
 
@@ -129,6 +135,8 @@ hero.setTiming({ hold: 3, move: 1.8 });
 | `view` | `[1200, 380]` | The design space. It is scaled to fit the element and centred |
 | `aa` | `1.25` | Width of the anti-aliased edge, in device pixels |
 | `maxDpr` | `3` | Cap on device pixel ratio |
+| `fadeIn` | `0.6` | Seconds of the opening fade, once the first portrait is ready. `0` shows it at once |
+| `readyTimeout` | `4` | Seconds to wait for the first portrait before starting without it |
 | `respectReducedMotion` | `false` | `true` holds a still frame when the visitor asks for reduced motion |
 
 ## Controller
@@ -158,7 +166,7 @@ Colour is blended per pixel from nearby blobs, so the ring colour bleeds a littl
 
 Portraits are drawn by the same shader, in the same pass as the blobs. Each photo is centre-cropped (like `object-fit: cover`) into a square texture with mipmaps, then masked to a circle with the same anti-aliased edge. Photo and ring therefore move as one. An `<img>` moved with CSS transforms gets re-rasterised and snapped to whole pixels when it stops, which showed as a small jump right after the portrait came to rest. That cannot happen here.
 
-The `<img>` elements stay in the element, invisible. They load the photos and keep the `alt` text for screen readers. If a photo cannot become a texture, that `<img>` is shown in its place instead.
+The `<img>` elements stay in the element, `hidden`. They load the photos and keep the `alt` text for screen readers. If a photo cannot become a texture, that `<img>` is shown in its place instead.
 
 If WebGL is unavailable it falls back to plain circles on a 2D canvas, without necks.
 
