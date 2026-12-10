@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WebGL — Sharp Minds hero</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="hero-blobs">
+  <img data-sm-person data-ring="#bfe3c7" src="images/person-1.jpg" alt="">
+  <img data-sm-person data-ring="#c3c7ee" src="images/person-2.jpg" alt="">
+  <img data-sm-person data-ring="#c3c7ee" src="images/person-3.jpg" alt="">
+  <img data-sm-person data-ring="#bfe3c7" src="images/person-4.jpg" alt="">
+  <img data-sm-person data-ring="#f2cdb6" src="images/person-5.jpg" alt="">
+  <img data-sm-person data-ring="#c3c7ee" src="images/person-6.jpg" alt="">
+</div>
+
+<script src="sm-metaballs.js"></script>
+<script>
+  // ── Timing (seconds) ──────────────────────────────────────────
+  const TIMING = {
+    hold: 2.4,   // rest in the connected state
+    move: 2.2,   // glide to the next slot
+    speed: 1     // multiplier for both: 2 = twice as fast, 0.5 = half
+  };
+
+  // The portraits are the <img data-sm-person> inside #hero-blobs.
+  SharpMindsMetaballs.mount('#hero-blobs', TIMING);
+</script>
+</body>
+</html>

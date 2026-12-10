@@ -1,0 +1,19 @@
+/* Demo page only. The animation itself is transparent. */
+html,
+body,
+.lab-body,
+.lab-experiment,
+.lab-experiment-demo {
+  height: 100%;
+  margin: 0;
+  background: #f9f4ee !important;
+}
+
+.lab-experiment-demo {
+  overflow: hidden;
+}
+
+#hero-blobs {
+  height: 100vh;
+  height: 100dvh;
+}
