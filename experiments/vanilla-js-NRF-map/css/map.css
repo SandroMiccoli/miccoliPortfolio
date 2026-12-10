@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Verifone Sans";
+  src: url("../assets/fonts/VerifoneSans-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --nrf-blue: #1234ff;
   --nrf-dim: #d9d9d9;
@@ -495,26 +503,42 @@ body {
   letter-spacing: 0.03em;
 }
 
+/* Name on the left, booth number on the right, top-aligned with the name's first line. */
 .nrf-popup__head {
   min-width: 0;
   padding-right: 2.25rem;
   align-self: center;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* With a real logo the head has its own row, clear of the close button. */
+.nrf-popup__card:has(.has-logo) .nrf-popup__head {
+  padding-right: 0;
 }
 
 .nrf-popup__name {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   color: #141414;
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  font-family: "Verifone Sans", Poppins, "Segoe UI", sans-serif;
+  font-size: 1.375rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 .nrf-popup__meta {
-  margin: 0.28rem 0 0;
+  flex: none;
+  margin: 0;
+  padding-top: 0.22rem;
   color: var(--nrf-muted);
   font-size: 0.8125rem;
   line-height: 1.3;
+  white-space: nowrap;
 }
 
 .nrf-popup__text {
@@ -869,9 +893,12 @@ body {
     object-position: center;
   }
 
-  .nrf-popup__head {
+  /* Phones keep the logo square beside the head, so the head still clears the close button. */
+  .nrf-popup__head,
+  .nrf-popup__card:has(.has-logo) .nrf-popup__head {
     align-self: start;
     padding-top: 0.1rem;
+    padding-right: 2.25rem;
   }
 
   .nrf-popup__close {
