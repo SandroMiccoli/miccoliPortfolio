@@ -1115,7 +1115,7 @@ function bind() {
 // Screensaver: while nobody touches the map, it opens one partner after another,
 // moving between floors. Any input hands control back; after SCREENSAVER_IDLE of quiet it resumes.
 const SCREENSAVER_IDLE = 60000;
-const SCREENSAVER_DWELL = 5000;
+const SCREENSAVER_DWELL = 3000;
 const SCREENSAVER_FIRST = 2000;
 // Seconds for the blue/grey crossfade while the screensaver runs: no wave, booths change together.
 const SCREENSAVER_FADE = 0.9;
