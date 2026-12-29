@@ -1,6 +1,6 @@
 # Palco LED — mosaico anamórfico
 
-Simulador em tempo real de uma proposta de luz e cenografia para uma festa de música eletrônica. Uma câmera virtual filma o DJ; essa imagem alimenta um arco de painéis LED quadrados. A estrutura começa atrás do DJ, sobe e passa por cima da pista. O desenho só “fecha” quando alguém olha do ponto de vista escolhido.
+Simulador em tempo real de uma proposta de luz e cenografia para uma festa pequena. Uma câmera virtual filma o DJ; essa imagem alimenta painéis LED quadrados, soltos e com folga entre si. O desenho só “fecha” quando alguém olha do ponto de vista escolhido.
 
 O padrão é o DJ 3D animado. A webcam é um interruptor na interface.
 
@@ -16,19 +16,23 @@ Abra `/experiments/threejs-dj-led-mosaico/`. No lab, a página fica em `/threejs
 
 ## Espaço proposto
 
-Sala média, sem monumentalidade:
-
 | Medida | Padrão |
 |---|---|
-| Sala | 14 m × 18 m × 7,4 m |
+| Sala | 9,2 m × 11,4 m × 4,8 m |
 | Painel | 0,5 m × 0,5 m (também 1 m × 1 m) |
-| Folga | 3 cm |
-| Largura do arco | 8 m |
-| Raio / altura da curva | 5,2 m |
-| Arco | 132° |
-| Comprimento do arco | ≈ 12,0 m |
+| Folga mínima sobre a pista | 2,55 m |
+| Layout inicial | Croqui |
 
-A câmera de fechamento fica na pista, sob o arco, olhando a face interna dos painéis. Desse ponto o mosaico se alinha; de qualquer outro, a imagem se parte.
+## Layouts
+
+- **Croqui:** o desenho de referência. Um U de painéis em volta do DJ e da pista, mais painéis soltos sobre o público.
+- **Nuvem:** três grupos soltos — atrás do DJ, à esquerda e à direita da pista.
+- **Fita:** uma faixa em S que sai de trás do DJ e serpenteia sobre a pista.
+- **Curva:** o arco contínuo anterior, em escala menor.
+
+Semente e caos mudam o deslocamento dos layouts soltos. O resultado é determinístico: a mesma semente devolve o mesmo arranjo.
+
+A câmera de fechamento fica na pista, olhando o conjunto de painéis. Desse ponto o mosaico se alinha, com buracos onde há vão entre os painéis.
 
 ## Controles
 
@@ -36,7 +40,7 @@ A câmera de fechamento fica na pista, sob o arco, olhando a face interna dos pa
 - **Mapeamento:** mosaico / anamórfico, frontal, multiângulo.
 - **Pontos de vista:** frente do DJ, ponto de fechamento, meio da pista, fundo, topo, lateral. A troca mistura uma câmera na outra.
 - **Navegação:** órbita, ou voo com mouse + WASD, Q/E e Shift.
-- **Estrutura:** tamanho do painel, folga, largura, raio e arco.
+- **Estrutura:** layout, tamanho do painel, semente e caos. Largura, raio, arco e folga aparecem só na Curva.
 
 ## Créditos
 

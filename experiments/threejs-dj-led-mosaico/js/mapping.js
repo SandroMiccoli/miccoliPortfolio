@@ -113,7 +113,7 @@ export function createLedMaterial() {
 					* smoothstep(0.0, 0.045, 1.0 - vUv.x) * smoothstep(0.0, 0.045, 1.0 - vUv.y);
 				color *= mix(0.08, 1.0, bezel);
 
-				if (vFacing < 0.0) color *= 0.22;
+				if (vFacing < 0.0) color *= 0.58;
 
 				color *= uIntensity;
 				gl_FragColor = vec4(color, 1.0);

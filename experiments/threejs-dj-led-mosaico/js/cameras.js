@@ -4,8 +4,8 @@ import { ROOM, closingViewpoint } from './structure.js';
 export const VIEW_PRESETS = {
 	frente: {
 		label: 'Frente do DJ',
-		position: [0, 1.82, 5.4],
-		target: [0, 2.15, ROOM.djZ + 0.4]
+		position: [0, 1.7, 4.35],
+		target: [0, 2.35, ROOM.djZ + 0.55]
 	},
 	fechamento: {
 		label: 'Ponto de fechamento',
@@ -13,23 +13,23 @@ export const VIEW_PRESETS = {
 	},
 	pista: {
 		label: 'Meio da pista',
-		position: [0, 1.7, 2.4],
-		target: [0, 2.4, ROOM.djZ + 1.2]
+		position: [0, 1.62, 1.55],
+		target: [0, 2.2, ROOM.djZ + 0.8]
 	},
 	fundo: {
 		label: 'Fundo da sala',
-		position: [0, 1.85, 8.2],
-		target: [0, 2.8, ROOM.djZ]
+		position: [0, 1.7, 5.05],
+		target: [0, 2.15, ROOM.djZ]
 	},
 	topo: {
 		label: 'Vista superior',
-		position: [0.2, 11.4, 1.2],
-		target: [0, 0.2, -0.4]
+		position: [0.05, 6.8, 0.35],
+		target: [0, 0.1, -0.35]
 	},
 	lateral: {
 		label: 'Lateral',
-		position: [8.4, 2.4, 1.1],
-		target: [0, 2.2, -1.2]
+		position: [4.15, 2.15, 0.7],
+		target: [0, 2.05, -0.4]
 	}
 };
 

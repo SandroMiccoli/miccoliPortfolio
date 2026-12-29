@@ -10,10 +10,12 @@ import {
 	updateMappingMatrix
 } from './mapping.js';
 import {
+	LAYOUTS,
 	ROOM,
 	STRUCTURE_DEFAULTS,
 	buildLedStructure,
-	closingViewpoint
+	closingViewpoint,
+	layoutFromLabel
 } from './structure.js';
 import {
 	VIEW_PRESETS,
@@ -37,11 +39,14 @@ const params = {
 	mapeamento: 'Mosaico',
 	vista: 'Frente do DJ',
 	navegacao: 'Órbita',
+	layout: LAYOUTS.croqui.label,
 	tamanhoPainel: '0,5 m',
 	folga: STRUCTURE_DEFAULTS.gap,
 	largura: STRUCTURE_DEFAULTS.width,
 	raio: STRUCTURE_DEFAULTS.radius,
 	arco: STRUCTURE_DEFAULTS.arcDeg,
+	semente: STRUCTURE_DEFAULTS.seed,
+	caos: STRUCTURE_DEFAULTS.chaos,
 	intensidade: 2.550,
 	grade: true,
 	mostrarFechamento: false,
@@ -54,7 +59,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x07080c);
 scene.fog = null;
 
-const camera = new THREE.PerspectiveCamera(58, 1, 0.08, 80);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 80);
 camera.position.set(0, 1.68, ROOM.djZ + 3.3);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -120,7 +125,7 @@ function addRoom() {
 	room.position.y = ROOM.height * 0.5;
 	scene.add(room);
 
-	const grid = new THREE.GridHelper(ROOM.width, 14, 0x1c2230, 0x12161f);
+	const grid = new THREE.GridHelper(ROOM.width, 10, 0x1c2230, 0x12161f);
 	grid.position.y = 0.01;
 	scene.add(grid);
 }
@@ -134,10 +139,10 @@ const atlasFeed = new THREE.WebGLRenderTarget(640, 640, {
 	colorSpace: THREE.SRGBColorSpace
 });
 
-const djCam = new THREE.PerspectiveCamera(34, 16 / 9, 0.05, 20);
+const djCam = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 20);
 const angleCams = [0, 1, 2, 3].map(() => new THREE.PerspectiveCamera(32, 1, 0.05, 20));
 
-const mappingCam = new THREE.PerspectiveCamera(58, 16 / 9, 0.08, 80);
+const mappingCam = new THREE.PerspectiveCamera(62, 16 / 9, 0.08, 80);
 const mappingHelper = new THREE.CameraHelper(mappingCam);
 mappingHelper.visible = true;
 scene.add(mappingHelper);
@@ -172,12 +177,21 @@ function setStatus(text) {
 }
 
 function structureFromUi() {
+	structureParams.layout = layoutFromLabel(params.layout).id;
 	structureParams.panelSize = params.tamanhoPainel === '1 m' ? 1 : 0.5;
 	structureParams.gap = params.folga;
 	structureParams.width = params.largura;
 	structureParams.radius = params.raio;
 	structureParams.arcDeg = params.arco;
+	structureParams.seed = Math.round(params.semente);
+	structureParams.chaos = params.caos;
 	return structureParams;
+}
+
+function syncStructureControls() {
+	const loose = layoutFromLabel(params.layout).loose;
+	curveControllers.forEach((controller) => controller.show(!loose));
+	looseControllers.forEach((controller) => controller.show(loose));
 }
 
 function refreshPanelLabel() {
@@ -188,7 +202,9 @@ function rebuildStructure() {
 	const built = buildLedStructure(structureFromUi());
 	ledMesh.geometry.dispose();
 	ledMesh.geometry = built.geometry;
-	params.paineis = `${built.cols} × ${built.rows}  (${built.total})`;
+	params.paineis = built.rows > 1
+		? `${built.cols} × ${built.rows}  (${built.total})`
+		: `${built.total}`;
 	placeMappingCamera();
 	if (params.vista === VIEW_PRESETS.fechamento.label) goToPreset('fechamento', true);
 	if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
@@ -319,8 +335,8 @@ function disableWebcam() {
 function updateDjCamera() {
 	if (!dj) return;
 	headWorldPosition(dj, headPos);
-	djCam.position.set(headPos.x, headPos.y + 0.02, headPos.z + 1.35);
-	djCam.lookAt(headPos.x, headPos.y - 0.08, headPos.z);
+	djCam.position.set(headPos.x, headPos.y + 0.02, headPos.z + 1.05);
+	djCam.lookAt(headPos.x, headPos.y - 0.12, headPos.z);
 	faceLight.position.set(headPos.x, headPos.y + 0.15, headPos.z + 1.1);
 	djCam.updateMatrixWorld();
 
@@ -422,12 +438,23 @@ gui.add(params, 'vista', Object.values(VIEW_PRESETS).map((item) => item.label)).
 gui.add(params, 'navegacao', ['Órbita', 'Voo']).name('Navegação').onChange(setNavigation);
 
 const pastaEstrutura = gui.addFolder('Estrutura');
+pastaEstrutura.add(params, 'layout', Object.values(LAYOUTS).map((item) => item.label)).name('Layout').onChange(() => {
+	syncStructureControls();
+	rebuildStructure();
+	const id = Object.keys(VIEW_PRESETS).find((key) => VIEW_PRESETS[key].label === params.vista);
+	if (id) goToPreset(id, true);
+});
 pastaEstrutura.add(params, 'tamanhoPainel', ['0,5 m', '1 m']).name('Tamanho do painel').onChange(rebuildStructure);
-pastaEstrutura.add(params, 'folga', 0.01, 0.12, 0.005).name('Folga (m)').onChange(rebuildStructure);
-pastaEstrutura.add(params, 'largura', 4, 12, 0.1).name('Largura (m)').onChange(rebuildStructure);
-pastaEstrutura.add(params, 'raio', 3.2, 7.2, 0.05).name('Raio / altura (m)').onChange(rebuildStructure);
-pastaEstrutura.add(params, 'arco', 90, 175, 1).name('Arco (graus)').onChange(rebuildStructure);
+const folgaController = pastaEstrutura.add(params, 'folga', 0.01, 0.18, 0.005).name('Folga (m)').onChange(rebuildStructure);
+const larguraController = pastaEstrutura.add(params, 'largura', 3.2, 7.2, 0.1).name('Largura (m)').onChange(rebuildStructure);
+const raioController = pastaEstrutura.add(params, 'raio', 2.2, 4.0, 0.05).name('Raio / altura (m)').onChange(rebuildStructure);
+const arcoController = pastaEstrutura.add(params, 'arco', 80, 150, 1).name('Arco (graus)').onChange(rebuildStructure);
+const sementeController = pastaEstrutura.add(params, 'semente', 1, 99, 1).name('Semente').onChange(rebuildStructure);
+const caosController = pastaEstrutura.add(params, 'caos', 0, 1, 0.01).name('Caos').onChange(rebuildStructure);
 pastaEstrutura.add(params, 'paineis').name('Painéis').disable();
+const curveControllers = [folgaController, larguraController, raioController, arcoController];
+const looseControllers = [sementeController, caosController];
+syncStructureControls();
 
 const pastaVisual = gui.addFolder('Visual');
 pastaVisual.add(params, 'intensidade', 0.6, 3.2, 0.01).name('Brilho LED').onChange((value) => {
@@ -453,6 +480,12 @@ function applyQueryOverrides() {
 	const query = new URLSearchParams(window.location.search);
 	const map = query.get('map');
 	const vista = query.get('vista');
+	const layout = query.get('layout');
+	if (layout && LAYOUTS[layout]) {
+		params.layout = LAYOUTS[layout].label;
+		syncStructureControls();
+		rebuildStructure();
+	}
 	if (map === 'frontal') params.mapeamento = 'Frontal';
 	if (map === 'multi') params.mapeamento = 'Multiângulo';
 	if (map === 'mosaico') params.mapeamento = 'Mosaico';
