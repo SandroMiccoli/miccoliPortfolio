@@ -1,4 +1,4 @@
-# Palco LED — mosaico anamórfico
+# Palco LED: mosaico anamórfico
 
 Simulador em tempo real de uma proposta de luz e cenografia para uma festa pequena. Uma câmera virtual filma o DJ; essa imagem alimenta painéis LED quadrados, soltos e com folga entre si. O desenho só “fecha” quando alguém olha do ponto de vista escolhido.
 
@@ -25,10 +25,19 @@ Abra `/experiments/threejs-dj-led-mosaico/`. No lab, a página fica em `/threejs
 
 ## Layouts
 
-- **Croqui:** o desenho de referência. Um U de painéis em volta do DJ e da pista, mais painéis soltos sobre o público.
-- **Nuvem:** três grupos soltos — atrás do DJ, à esquerda e à direita da pista.
+- **Croqui:** o desenho de referência. Um U de painéis em volta do DJ e da pista, mais painéis soltos sobre o público, agora presos a truss lateral e travessas.
+- **Nuvem:** três grupos soltos, atrás do DJ e dos dois lados da pista.
 - **Fita:** uma faixa em S que sai de trás do DJ e serpenteia sobre a pista.
 - **Curva:** o arco contínuo anterior, em escala menor.
+- **Portal:** torres no chão e truss em U. Os painéis vão presos com braçadeira, tubo curto ou cabo.
+- **Teto:** grelha de truss pendurada no teto. Os painéis descem por cabos, acima da cabeça.
+- **Anel:** quatro torres, um anel alto de truss e duas travessas. Os painéis ficam pendurados para dentro, com a pista livre no meio.
+
+Isto é um estudo visual, não um cálculo estrutural. O botão Mostrar truss esconde a estrutura.
+
+## Animação
+
+Padrões automáticos cobrem os painéis por cima da imagem do DJ: Ciclo, Degradê, Onda, Pisca, Listras e Pulso. A mistura controla quanto da imagem continua visível. Há velocidade, paleta e troca automática de padrão. O pisca é suave de propósito.
 
 Semente e caos mudam o deslocamento dos layouts soltos. O resultado é determinístico: a mesma semente devolve o mesmo arranjo.
 
@@ -39,8 +48,9 @@ A câmera de fechamento fica na pista, olhando o conjunto de painéis. Desse pon
 - **Fonte da imagem:** câmera virtual (padrão) ou webcam.
 - **Mapeamento:** mosaico / anamórfico, frontal, multiângulo.
 - **Pontos de vista:** frente do DJ, ponto de fechamento, meio da pista, fundo, topo, lateral. A troca mistura uma câmera na outra.
-- **Navegação:** órbita, ou voo com mouse + WASD, Q/E e Shift.
-- **Estrutura:** layout, tamanho do painel, semente e caos. Largura, raio, arco e folga aparecem só na Curva.
+- **Navegação:** órbita, ou voo com mouse + WASD, Q/E e Shift. No celular, um dedo gira, dois dedos aproximam e deslocam; no voo, arraste para olhar e use os botões para andar.
+- **Celular:** o menu fica recolhido. Layout, vista e padrão ficam no topo da folha. Tela cheia aparece quando o navegador permite.
+- **Estrutura:** layout, tamanho do painel, semente e caos. Largura, raio, arco e folga aparecem só na Curva. Mostrar truss esconde a estrutura de alumínio.
 
 ## Créditos
 

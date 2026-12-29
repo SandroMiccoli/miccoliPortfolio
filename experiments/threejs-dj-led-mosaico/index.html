@@ -9,7 +9,7 @@
 	<link rel="icon" type="image/png" sizes="16x16" href="/images/favicon/favicon-16x16.png">
 	<link rel="manifest" href="/images/favicon/site.webmanifest">
 	<link rel="shortcut icon" href="/images/favicon/favicon.ico">
-	<title>Palco LED — mosaico anamórfico</title>
+	<title>Palco LED: mosaico anamórfico</title>
 	<meta name="description" content="Simulador de painéis LED soltos que filmam o DJ. O mosaico só se fecha de um ponto de vista.">
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,6 +35,30 @@
 		</aside>
 
 		<p class="dj-hint" id="dj-hint">Órbita: arraste para girar, scroll para aproximar. Teclas 1–6 mudam o ponto de vista.</p>
+
+		<div class="dj-mobile-bar" id="dj-mobile-bar">
+			<button type="button" id="dj-menu-toggle" aria-expanded="false" aria-controls="dj-sheet">Menu</button>
+			<button type="button" id="dj-full-toggle" hidden>Tela cheia</button>
+		</div>
+
+		<div class="dj-sheet" id="dj-sheet" hidden>
+			<button type="button" class="dj-sheet-handle" id="dj-sheet-close" aria-label="Fechar menu"></button>
+			<div class="dj-sheet-quick">
+				<label>Layout <select id="dj-quick-layout"></select></label>
+				<label>Vista <select id="dj-quick-vista"></select></label>
+				<label>Padrão <select id="dj-quick-pattern"></select></label>
+			</div>
+			<div class="dj-sheet-body" id="dj-sheet-body"></div>
+		</div>
+
+		<div class="dj-fly-pad" id="dj-fly-pad" hidden>
+			<button type="button" data-fly="fwd">Frente</button>
+			<button type="button" data-fly="back">Trás</button>
+			<button type="button" data-fly="left">Esq.</button>
+			<button type="button" data-fly="right">Dir.</button>
+			<button type="button" data-fly="up">Sobe</button>
+			<button type="button" data-fly="down">Desce</button>
+		</div>
 
 		<video class="dj-webcam" id="dj-webcam" playsinline muted></video>
 	</div>

@@ -29,6 +29,24 @@ export const LAYOUTS = {
 		id: 'curva',
 		label: 'Curva',
 		loose: false
+	},
+	portal: {
+		id: 'portal',
+		label: 'Portal',
+		loose: true,
+		truss: true
+	},
+	teto: {
+		id: 'teto',
+		label: 'Teto',
+		loose: true,
+		truss: true
+	},
+	anel: {
+		id: 'anel',
+		label: 'Anel',
+		loose: true,
+		truss: true
 	}
 };
 
@@ -251,11 +269,12 @@ function createGeometryBuilder() {
 	const uvs = [];
 	const uvStruct = [];
 	const camIndex = [];
+	const panelIds = [];
 	const indices = [];
 	const dummy = new THREE.Object3D();
 	const corner = new THREE.Vector3();
 
-	function addPanel(panel, half, cam, uvForCorner) {
+	function addPanel(panel, half, cam, uvForCorner, panelId) {
 		dummy.position.copy(panel.position);
 		dummy.quaternion.copy(panel.quaternion);
 		dummy.updateMatrix();
@@ -274,6 +293,7 @@ function createGeometryBuilder() {
 			const uv = uvForCorner(corner, v);
 			uvStruct.push(uv[0], uv[1]);
 			camIndex.push(cam);
+			panelIds.push(panelId);
 		}
 		indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
 	}
@@ -285,6 +305,7 @@ function createGeometryBuilder() {
 		geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
 		geometry.setAttribute('uvStruct', new THREE.Float32BufferAttribute(uvStruct, 2));
 		geometry.setAttribute('camIndex', new THREE.Float32BufferAttribute(camIndex, 1));
+		geometry.setAttribute('panelId', new THREE.Float32BufferAttribute(panelIds, 1));
 		geometry.setIndex(indices);
 		geometry.computeBoundingSphere();
 		return geometry;
@@ -322,7 +343,7 @@ function buildCurve(params) {
 			builder.addPanel(panel, half, col % 4, (world, v) => [
 				(world.x + usedWidth * 0.5) / usedWidth,
 				1.0 - (row + 1.0 - v) / rows
-			]);
+			], row * cols + col);
 		}
 	}
 
@@ -340,14 +361,190 @@ function buildCurve(params) {
 	};
 }
 
+function portalAnchors() {
+	const z0 = ROOM.djZ;
+	return [
+		{ x: -1.6, y: 2.7, z: z0 - 1.05, n: [0.1, -0.1, 0.98] },
+		{ x: -0.4, y: 3.05, z: z0 - 1.1, n: [0.02, -0.08, 0.99] },
+		{ x: 0.7, y: 2.85, z: z0 - 1.02, n: [-0.06, -0.1, 0.98] },
+		{ x: 1.7, y: 2.6, z: z0 - 0.95, n: [-0.12, -0.08, 0.98] },
+		{ x: -2.55, y: 2.9, z: z0 + 0.2, n: [0.85, -0.15, 0.5] },
+		{ x: -2.6, y: 3.15, z: z0 + 1.5, n: [0.9, -0.2, 0.35] },
+		{ x: -2.5, y: 2.85, z: z0 + 2.8, n: [0.92, -0.18, 0.28] },
+		{ x: 2.55, y: 3.0, z: z0 + 0.35, n: [-0.86, -0.16, 0.48] },
+		{ x: 2.6, y: 2.8, z: z0 + 1.7, n: [-0.9, -0.18, 0.34] },
+		{ x: 2.5, y: 3.1, z: z0 + 3.0, n: [-0.9, -0.2, 0.26] },
+		{ x: -1.3, y: 3.35, z: z0 + 1.1, n: [0.08, -0.45, 0.88] },
+		{ x: 0.2, y: 3.55, z: z0 + 1.35, n: [0.0, -0.42, 0.9] },
+		{ x: 1.35, y: 3.25, z: z0 + 1.6, n: [-0.08, -0.46, 0.88] },
+		{ x: -0.7, y: 3.2, z: z0 + 2.7, n: [0.04, -0.5, 0.86] },
+		{ x: 0.85, y: 3.4, z: z0 + 2.95, n: [-0.04, -0.48, 0.87] },
+		{ x: -1.1, y: 3.15, z: z0 + 4.0, n: [0.06, -0.55, 0.82] },
+		{ x: 0.6, y: 3.3, z: z0 + 4.15, n: [-0.04, -0.52, 0.84] }
+	];
+}
+
+function tetoAnchors() {
+	const z0 = ROOM.djZ;
+	return [
+		{ x: -1.5, y: 3.35, z: z0 - 0.6, n: [0.1, -0.35, 0.93] },
+		{ x: 0.1, y: 3.55, z: z0 - 0.75, n: [0.0, -0.3, 0.95] },
+		{ x: 1.45, y: 3.25, z: z0 - 0.5, n: [-0.1, -0.34, 0.93] },
+		{ x: -1.8, y: 3.15, z: z0 + 0.7, n: [0.16, -0.5, 0.85] },
+		{ x: -0.3, y: 3.45, z: z0 + 0.9, n: [0.02, -0.48, 0.87] },
+		{ x: 1.2, y: 3.2, z: z0 + 1.05, n: [-0.12, -0.5, 0.85] },
+		{ x: -1.1, y: 3.05, z: z0 + 2.1, n: [0.08, -0.55, 0.83] },
+		{ x: 0.4, y: 3.35, z: z0 + 2.25, n: [-0.02, -0.52, 0.85] },
+		{ x: 1.7, y: 3.1, z: z0 + 2.4, n: [-0.14, -0.52, 0.84] },
+		{ x: -1.6, y: 3.2, z: z0 + 3.4, n: [0.1, -0.58, 0.8] },
+		{ x: 0.0, y: 3.4, z: z0 + 3.55, n: [0.0, -0.55, 0.83] },
+		{ x: 1.35, y: 3.15, z: z0 + 3.7, n: [-0.08, -0.56, 0.82] },
+		{ x: -0.6, y: 3.1, z: z0 + 4.5, n: [0.04, -0.6, 0.8] },
+		{ x: 0.9, y: 3.25, z: z0 + 4.6, n: [-0.04, -0.58, 0.81] }
+	];
+}
+
+function anelAnchors() {
+	const z0 = ROOM.djZ;
+	return [
+		{ x: -1.2, y: 2.85, z: z0 - 1.0, n: [0.12, -0.12, 0.98] },
+		{ x: 0.3, y: 3.15, z: z0 - 1.05, n: [0.0, -0.1, 0.99] },
+		{ x: 1.4, y: 2.75, z: z0 - 0.95, n: [-0.1, -0.12, 0.98] },
+		{ x: -2.35, y: 3.05, z: z0 + 0.4, n: [0.8, -0.2, 0.55] },
+		{ x: -2.4, y: 3.25, z: z0 + 2.2, n: [0.86, -0.22, 0.42] },
+		{ x: 2.35, y: 3.1, z: z0 + 0.55, n: [-0.8, -0.2, 0.54] },
+		{ x: 2.4, y: 2.95, z: z0 + 2.35, n: [-0.86, -0.2, 0.42] },
+		{ x: -1.4, y: 3.4, z: z0 + 1.3, n: [0.1, -0.48, 0.87] },
+		{ x: 0.15, y: 3.6, z: z0 + 1.55, n: [0.0, -0.44, 0.9] },
+		{ x: 1.45, y: 3.3, z: z0 + 1.4, n: [-0.1, -0.46, 0.88] },
+		{ x: -0.8, y: 3.25, z: z0 + 2.9, n: [0.05, -0.52, 0.85] },
+		{ x: 0.9, y: 3.45, z: z0 + 3.05, n: [-0.05, -0.5, 0.86] },
+		{ x: -1.5, y: 3.15, z: z0 + 4.05, n: [0.08, -0.55, 0.83] },
+		{ x: 0.2, y: 3.35, z: z0 + 4.2, n: [0.0, -0.52, 0.85] },
+		{ x: 1.5, y: 3.1, z: z0 + 4.0, n: [-0.08, -0.54, 0.83] }
+	];
+}
+
 function anchorsFor(layout, panelSize) {
 	if (layout === 'nuvem') return subsample(nuvemAnchors(), panelSize);
 	if (layout === 'fita') return subsample(fitaAnchors(), panelSize);
+	if (layout === 'portal') return subsample(portalAnchors(), panelSize);
+	if (layout === 'teto') return subsample(tetoAnchors(), panelSize);
+	if (layout === 'anel') return subsample(anelAnchors(), panelSize);
 	const croqui = croquiAnchors();
 	return [
 		...subsample(croqui.perimeter, panelSize),
 		...subsample(croqui.canopy, panelSize)
 	];
+}
+
+function v3(x, y, z) {
+	return new THREE.Vector3(x, y, z);
+}
+
+function trussSpecFor(layout, panels) {
+	const z0 = ROOM.djZ;
+	const spec = { segments: [], towers: [], hangers: [], ceilingDrops: [] };
+	const addSeg = (a, b) => spec.segments.push({ a, b });
+
+	if (layout === 'teto') {
+		const y = 4.35;
+		addSeg(v3(-2.4, y, z0 - 1.1), v3(2.4, y, z0 - 1.1));
+		addSeg(v3(-2.4, y, z0 + 1.3), v3(2.4, y, z0 + 1.3));
+		addSeg(v3(-2.4, y, z0 + 3.6), v3(2.4, y, z0 + 3.6));
+		addSeg(v3(-2.4, y, z0 - 1.1), v3(-2.4, y, z0 + 4.6));
+		addSeg(v3(2.4, y, z0 - 1.1), v3(2.4, y, z0 + 4.6));
+		addSeg(v3(0, y, z0 - 1.1), v3(0, y, z0 + 4.6));
+		for (const x of [-2.4, 0, 2.4]) {
+			for (const z of [z0 - 1.1, z0 + 1.3, z0 + 3.6]) {
+				spec.ceilingDrops.push({ x, y, z, length: ROOM.height - y });
+			}
+		}
+	} else if (layout === 'anel') {
+		const y = 3.85;
+		const corners = [
+			[-2.7, z0 - 1.15],
+			[2.7, z0 - 1.15],
+			[2.7, z0 + 4.5],
+			[-2.7, z0 + 4.5]
+		];
+		for (const [x, z] of corners) spec.towers.push({ x, z, height: y });
+		addSeg(v3(-2.7, y, z0 - 1.15), v3(2.7, y, z0 - 1.15));
+		addSeg(v3(2.7, y, z0 - 1.15), v3(2.7, y, z0 + 4.5));
+		addSeg(v3(2.7, y, z0 + 4.5), v3(-2.7, y, z0 + 4.5));
+		addSeg(v3(-2.7, y, z0 + 4.5), v3(-2.7, y, z0 - 1.15));
+		addSeg(v3(-2.7, y, z0 + 0.7), v3(2.7, y, z0 + 0.7));
+		addSeg(v3(-2.7, y, z0 + 2.7), v3(2.7, y, z0 + 2.7));
+	} else if (layout === 'portal' || layout === 'croqui') {
+		const y = layout === 'croqui' ? 3.7 : 3.9;
+		spec.towers.push(
+			{ x: -2.7, z: z0 - 1.2, height: y },
+			{ x: 2.7, z: z0 - 1.2, height: y },
+			{ x: -2.7, z: z0 + 4.4, height: y },
+			{ x: 2.7, z: z0 + 4.4, height: y }
+		);
+		addSeg(v3(-2.7, y, z0 - 1.2), v3(2.7, y, z0 - 1.2));
+		addSeg(v3(-2.7, y, z0 - 1.2), v3(-2.7, y, z0 + 4.4));
+		addSeg(v3(2.7, y, z0 - 1.2), v3(2.7, y, z0 + 4.4));
+		if (layout === 'croqui') {
+			addSeg(v3(-2.7, y, z0 + 1.4), v3(2.7, y, z0 + 1.4));
+			addSeg(v3(-2.7, y, z0 + 3.2), v3(2.7, y, z0 + 3.2));
+		} else {
+			addSeg(v3(-2.7, y, z0 + 1.6), v3(2.7, y, z0 + 1.6));
+			addSeg(v3(-2.7, y, z0 + 3.5), v3(2.7, y, z0 + 3.5));
+		}
+	} else {
+		return null;
+	}
+
+	const attachPoints = [];
+	for (const segment of spec.segments) {
+		const steps = Math.max(2, Math.round(segment.a.distanceTo(segment.b) / 0.35));
+		for (let i = 0; i <= steps; i++) {
+			attachPoints.push(segment.a.clone().lerp(segment.b, i / steps));
+		}
+	}
+	for (const tower of spec.towers) {
+		attachPoints.push(v3(tower.x, tower.height, tower.z));
+	}
+	for (const panel of panels) {
+		let best = attachPoints[0];
+		let bestDist = Infinity;
+		for (const point of attachPoints) {
+			const dist = point.distanceTo(panel.position);
+			if (dist < bestDist) {
+				bestDist = dist;
+				best = point;
+			}
+		}
+		const back = panel.position.clone().addScaledVector(panel.normal, -0.04);
+		spec.hangers.push({
+			from: best.clone(),
+			to: back,
+			kind: bestDist > 1.15 ? 'cable' : 'pipe'
+		});
+	}
+	return spec;
+}
+
+export function framingBounds(params) {
+	const built = buildLedStructure(params);
+	const box = built.bounds.clone();
+	box.expandByScalar(0.28);
+	if (built.truss) {
+		for (const segment of built.truss.segments) {
+			box.expandByPoint(segment.a);
+			box.expandByPoint(segment.b);
+		}
+		for (const tower of built.truss.towers) {
+			box.expandByPoint(v3(tower.x - 0.25, 0, tower.z - 0.25));
+			box.expandByPoint(v3(tower.x + 0.25, tower.height + 0.2, tower.z + 0.25));
+		}
+		for (const drop of built.truss.ceilingDrops) {
+			box.expandByPoint(v3(drop.x, ROOM.height, drop.z));
+		}
+	}
+	return box;
 }
 
 function buildLoose(params) {
@@ -365,7 +562,7 @@ function buildLoose(params) {
 		builder.addPanel(panel, half, index % 4, (world) => [
 			size.x > 0.001 ? (world.x - bounds.min.x) / size.x : 0.5,
 			size.y > 0.001 ? (world.y - bounds.min.y) / size.y : 0.5
-		]);
+		], index);
 	});
 
 	return {
@@ -374,7 +571,8 @@ function buildLoose(params) {
 		rows: 1,
 		total: panels.length,
 		panels,
-		bounds
+		bounds,
+		truss: trussSpecFor(layout, panels)
 	};
 }
 
@@ -396,7 +594,7 @@ export function closingViewpoint(params) {
 		};
 	}
 
-	const built = buildLoose(params);
+	const built = buildLedStructure(params);
 	const center = built.bounds.getCenter(new THREE.Vector3());
 	const position = new THREE.Vector3(0, 1.55, Math.min(ROOM.depth * 0.5 - 1.15, built.bounds.max.z + 2.35));
 	const target = new THREE.Vector3(0, Math.max(2.55, center.y + 0.15), center.z - 0.35);
