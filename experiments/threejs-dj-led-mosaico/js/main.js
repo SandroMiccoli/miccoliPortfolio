@@ -76,7 +76,8 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.target.set(0, 1.45, ROOM.djZ);
-controls.maxPolarAngle = Math.PI * 0.49;
+controls.minPolarAngle = 0.08;
+controls.maxPolarAngle = Math.PI * 0.92;
 controls.minDistance = 1.2;
 controls.maxDistance = 22;
 
@@ -189,6 +190,7 @@ function rebuildStructure() {
 	ledMesh.geometry = built.geometry;
 	params.paineis = `${built.cols} × ${built.rows}  (${built.total})`;
 	placeMappingCamera();
+	if (params.vista === VIEW_PRESETS.fechamento.label) goToPreset('fechamento', true);
 	if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
 }
 
@@ -246,9 +248,16 @@ function goToPreset(id, instant = false) {
 		controls.target.copy(pose.target);
 		if (id === 'fechamento') camera.quaternion.copy(mappingCam.quaternion);
 		else camera.lookAt(pose.target);
+		controls.update();
 		return;
 	}
-	startBlend(blend, camera, controls, pose);
+	startBlend(blend, camera, controls, { ...pose, holdClosing: id === 'fechamento' });
+}
+
+function holdClosingPose() {
+	camera.position.copy(mappingCam.position);
+	camera.quaternion.copy(mappingCam.quaternion);
+	controls.target.copy(closingViewpoint(structureFromUi()).target);
 }
 
 async function enableWebcam() {
@@ -377,6 +386,9 @@ function resize() {
 	camera.updateProjectionMatrix();
 	renderer.setSize(width, height, false);
 	placeMappingCamera();
+	if (params.vista === VIEW_PRESETS.fechamento.label && params.navegacao === 'Órbita') {
+		holdClosingPose();
+	}
 }
 
 function setNavigation(mode) {
@@ -418,7 +430,7 @@ pastaEstrutura.add(params, 'arco', 90, 175, 1).name('Arco (graus)').onChange(reb
 pastaEstrutura.add(params, 'paineis').name('Painéis').disable();
 
 const pastaVisual = gui.addFolder('Visual');
-pastaVisual.add(params, 'intensidade', 0.6, 2.2, 0.01).name('Brilho LED').onChange((value) => {
+pastaVisual.add(params, 'intensidade', 0.6, 3.2, 0.01).name('Brilho LED').onChange((value) => {
 	ledMaterial.uniforms.uIntensity.value = value;
 });
 pastaVisual.add(params, 'grade').name('Grade de pixels').onChange((value) => {
@@ -445,6 +457,7 @@ function applyQueryOverrides() {
 	if (map === 'multi') params.mapeamento = 'Multiângulo';
 	if (map === 'mosaico') params.mapeamento = 'Mosaico';
 	applyMapMode();
+	if (query.get('debug') === 'uv') ledMaterial.uniforms.uDebugUv.value = 1;
 	if (vista && VIEW_PRESETS[vista]) goToPreset(vista, true);
 	if (gui) gui.controllersRecursive().forEach((c) => c.updateDisplay());
 }
@@ -475,7 +488,15 @@ function tick() {
 	if (webcamTexture) webcamTexture.needsUpdate = true;
 
 	if (params.navegacao === 'Órbita') {
-		if (!stepBlend(blend, camera, controls, dt)) controls.update();
+		const blending = stepBlend(blend, camera, controls, dt);
+		if (!blending) {
+			if (params.vista === VIEW_PRESETS.fechamento.label && blend.holdClosing) {
+				holdClosingPose();
+				blend.holdClosing = false;
+			}
+			controls.update();
+			camera.position.y = Math.max(0.45, camera.position.y);
+		}
 	} else {
 		fly.update(dt);
 	}

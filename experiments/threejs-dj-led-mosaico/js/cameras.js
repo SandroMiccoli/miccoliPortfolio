@@ -4,8 +4,8 @@ import { ROOM, closingViewpoint } from './structure.js';
 export const VIEW_PRESETS = {
 	frente: {
 		label: 'Frente do DJ',
-		position: [0, 1.78, 2.6],
-		target: [0, 2.05, ROOM.djZ + 0.2]
+		position: [0, 1.82, 5.4],
+		target: [0, 2.15, ROOM.djZ + 0.4]
 	},
 	fechamento: {
 		label: 'Ponto de fechamento',
@@ -71,6 +71,10 @@ export function createFlyController(camera, dom) {
 
 	function onKey(event, down) {
 		if (!state.enabled) return;
+		if (event.key === 'Escape' && document.pointerLockElement === dom) {
+			document.exitPointerLock?.();
+			return;
+		}
 		const key = event.key.toLowerCase();
 		if (['w', 'a', 's', 'd', 'q', 'e', 'shift'].includes(key) || event.key === 'Shift') {
 			if (down) keys.add(key === 'shift' || event.key === 'Shift' ? 'shift' : key);
@@ -132,6 +136,7 @@ export function createFlyController(camera, dom) {
 export function createBlend() {
 	return {
 		active: false,
+		holdClosing: false,
 		t: 0,
 		duration: 1.15,
 		fromPos: new THREE.Vector3(),
@@ -143,6 +148,7 @@ export function createBlend() {
 
 export function startBlend(blend, camera, controls, pose) {
 	blend.active = true;
+	blend.holdClosing = Boolean(pose.holdClosing);
 	blend.t = 0;
 	blend.fromPos.copy(camera.position);
 	blend.toPos.copy(pose.position);

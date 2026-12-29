@@ -28,7 +28,7 @@ Sala média, sem monumentalidade:
 | Arco | 132° |
 | Comprimento do arco | ≈ 12,0 m |
 
-A câmera de fechamento fica no meio da pista, um pouco atrás do centro, olhando o DJ e o arco.
+A câmera de fechamento fica na pista, sob o arco, olhando a face interna dos painéis. Desse ponto o mosaico se alinha; de qualquer outro, a imagem se parte.
 
 ## Controles
 

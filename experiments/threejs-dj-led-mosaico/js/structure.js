@@ -45,11 +45,11 @@ export function inwardNormal(phi) {
 
 export function closingViewpoint(params) {
 	const center = arcCenter();
-	const phi = THREE.MathUtils.degToRad(params.phiStartDeg + params.arcDeg * 0.48);
-	const target = pointOnArc(phi, params.radius * 0.72, center);
+	const phi = THREE.MathUtils.degToRad(params.phiStartDeg + params.arcDeg * 0.62);
+	const target = pointOnArc(phi, params.radius, center);
 	target.x = 0;
-	target.y = Math.max(2.6, target.y);
-	const position = new THREE.Vector3(0, 1.68, 4.15);
+	target.y -= 0.35;
+	const position = new THREE.Vector3(0, 1.58, 0.85);
 	return { position, target };
 }
 
