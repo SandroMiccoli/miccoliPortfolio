@@ -42,7 +42,7 @@ const params = {
 	largura: STRUCTURE_DEFAULTS.width,
 	raio: STRUCTURE_DEFAULTS.radius,
 	arco: STRUCTURE_DEFAULTS.arcDeg,
-	intensidade: 2.55,
+	intensidade: 2.550,
 	grade: true,
 	mostrarFechamento: false,
 	paineis: ''
